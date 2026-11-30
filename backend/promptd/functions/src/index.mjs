@@ -47,33 +47,42 @@ export const generatePromptExamples = onCall({ ...options, secrets: [apiKey] }, 
 export const generateNextPrompts = onCall({ ...options, secrets: [apiKey] }, request => safe(() => { const uid = uidOf(request); return service(true).generate(uid, request.data, true); }));
 export const submitPromptFeedback = onCall(options, request => safe(() => service().feedback(uidOf(request), request.data)));
 
-// IA: New gameplay endpoints are local-emulator-only until integration is approved for deployment.
-// No public cloud endpoint is enabled by this source change.
-// The iPhone app is locked to socialdeck-dev by GoogleService-Info.plist.
-// The emulator process is demo-socialdeck-gameplay, so the default database
-// is a different copy of the party. Gameplay writes go to the phone's project.
+// On real cloud, default getFirestore() already targets socialdeck-dev.
+// On the local demo-socialdeck-gameplay emulator, the iPhone app is locked
+// to socialdeck-dev by GoogleService-Info.plist, so gameplay writes go there.
 function gameplayFirestore() {
+  if (!emulator || process.env.GCLOUD_PROJECT !== 'demo-socialdeck-gameplay') {
+    return getFirestore();
+  }
   const name = 'gameplay-phone';
   let app;
   try { app = getApp(name); } catch { app = initializeApp({ projectId: 'socialdeck-dev' }, name); }
   return getFirestore(app);
 }
-async function localGameAction(request,method){
- if(!emulator||process.env.GCLOUD_PROJECT!=='demo-socialdeck-gameplay')throw new HttpsError('failed-precondition','Gameplay integration is currently enabled only for local testing.');
- const {GameStartService}=await import('./game-start.mjs');
- const data=request.data;
- if(!data||Object.keys(data).some(k=>k!=='partyId'))throw new HttpsError('invalid-argument','Only partyId is accepted.');
- return safe(()=>new GameStartService(gameplayFirestore())[method](uidOf(request),data.partyId));
+async function gameplayAction(request, method) {
+  const { GameStartService } = await import('./game-start.mjs');
+  const data = request.data;
+  if (!data || Object.keys(data).some(k => k !== 'partyId')) {
+    throw new HttpsError('invalid-argument', 'Only partyId is accepted.');
+  }
+  return safe(() => new GameStartService(gameplayFirestore())[method](uidOf(request), data.partyId));
 }
-export const startPromptdGame=onCall(options,request=>localGameAction(request,'start'));
-export const getPromptdGamePreparation=onCall(options,request=>localGameAction(request,'status'));
-export const retryPromptdGamePreparation=onCall(options,request=>localGameAction(request,'retry'));
-export const closePromptdPick=onCall(options,request=>{
- if(!emulator||process.env.GCLOUD_PROJECT!=='demo-socialdeck-gameplay')throw new HttpsError('failed-precondition','Gameplay integration is currently enabled only for local testing.');
- const data=request.data;
- if(!data||Object.keys(data).some(k=>k!=='gameId'))throw new HttpsError('invalid-argument','Only gameId is accepted.');
- return safe(async()=>{
-  const {GameStartService}=await import('./game-start.mjs');
-  return new GameStartService(gameplayFirestore()).closePick(uidOf(request),data.gameId);
- });
+async function localGameAction(request, method) {
+  if (!emulator || process.env.GCLOUD_PROJECT !== 'demo-socialdeck-gameplay') {
+    throw new HttpsError('failed-precondition', 'Gameplay integration is currently enabled only for local testing.');
+  }
+  return gameplayAction(request, method);
+}
+export const startPromptdGame = onCall(options, request => gameplayAction(request, 'start'));
+export const getPromptdGamePreparation = onCall(options, request => localGameAction(request, 'status'));
+export const retryPromptdGamePreparation = onCall(options, request => localGameAction(request, 'retry'));
+export const closePromptdPick = onCall(options, request => {
+  const data = request.data;
+  if (!data || Object.keys(data).some(k => k !== 'gameId')) {
+    throw new HttpsError('invalid-argument', 'Only gameId is accepted.');
+  }
+  return safe(async () => {
+    const { GameStartService } = await import('./game-start.mjs');
+    return new GameStartService(gameplayFirestore()).closePick(uidOf(request), data.gameId);
+  });
 });

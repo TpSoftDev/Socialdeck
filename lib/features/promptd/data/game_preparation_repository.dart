@@ -3,21 +3,20 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'package:socialdeck/config/local_gameplay.dart';
 
-// IA: Local callable adapter: authenticated requests, no client profiles or prompt text.
+// Callable adapter for Prompt'd gameplay endpoints: uses the local emulator
+// when SOCIALDECK_LOCAL_GAMEPLAY is enabled, and cloud Functions otherwise.
 class GamePreparationRepository {
   GamePreparationRepository({http.Client? client})
     : _client = client ?? http.Client();
   final http.Client _client;
   Future<Map<String, dynamic>> call(String function, String partyId) async {
-    if (!LocalGameplay.enabled) {
-      throw StateError('Local gameplay mode is not enabled.');
-    }
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw StateError('Sign in to start the game.');
+    final projectId = FirebaseAuth.instance.app.options.projectId;
     final token = await user.getIdToken();
     final response = await _client
         .post(
-          LocalGameplay.endpoint(function),
+          LocalGameplay.resolveEndpoint(projectId, function),
           headers: {
             'Content-Type': 'application/json',
             'Authorization': 'Bearer $token',

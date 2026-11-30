@@ -13,7 +13,6 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:socialdeck/config/local_gameplay.dart';
 import 'package:socialdeck/features/promptd/domain/promptd_match_fixture.dart';
 import 'package:socialdeck/features/promptd/domain/promptd_room_fixture.dart';
 import 'package:socialdeck/shared/providers/auth_state_provider.dart';
@@ -46,10 +45,9 @@ class PromptdGameState {
 }
 
 //--------------------------- promptdGameProvider ---------------------------//
-// Null when local gameplay is off or this uid is not in a match this round.
+// Null when signed out or this uid is not in a match this round.
 final promptdGameProvider = StreamProvider.autoDispose
     .family<PromptdGameState?, String>((ref, gameId) {
-      if (!LocalGameplay.enabled) return Stream<PromptdGameState?>.value(null);
       final uid = ref.watch(currentUserProvider)?.uid;
       if (uid == null) return Stream<PromptdGameState?>.value(null);
 

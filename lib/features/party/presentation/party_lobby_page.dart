@@ -1,4 +1,3 @@
-import 'package:socialdeck/config/local_gameplay.dart';
 import 'package:socialdeck/features/promptd/data/game_preparation_repository.dart';
 import 'package:socialdeck/features/promptd/presentation/promptd_play_page.dart';
 import 'package:flutter/material.dart';
@@ -194,7 +193,7 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
                     )['$uid:${party.id}'];
             final host = party.hostId == uid;
             final lobby = party.phase == PartyPhase.lobby;
-            if (LocalGameplay.enabled &&
+            if (party.game?.id == 'promptd' &&
                 host &&
                 party.phase == PartyPhase.playing &&
                 !_rejoinedGame &&
@@ -349,7 +348,7 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
                 onStart:
                     host && lobby && !busy && party.canStart
                         ? () {
-                          if (LocalGameplay.enabled) {
+                          if (party.game?.id == 'promptd') {
                             _startGameplay(party.id);
                           } else {
                             command((a) => a.startGame(party.id));

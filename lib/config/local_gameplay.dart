@@ -13,4 +13,10 @@ class LocalGameplay {
       enabled && const bool.fromEnvironment('SOCIALDECK_LOCAL_TEST_LOGIN');
   static Uri endpoint(String function) =>
       Uri.parse('http://$host:5201/$project/us-central1/$function');
+
+  static Uri cloudEndpoint(String projectId, String function) =>
+      Uri.https('us-central1-$projectId.cloudfunctions.net', '/$function');
+
+  static Uri resolveEndpoint(String projectId, String function) =>
+      enabled ? endpoint(function) : cloudEndpoint(projectId, function);
 }

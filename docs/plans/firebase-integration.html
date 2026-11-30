@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Socialdeck — Prompt'd Firebase integration plan</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f2;color:#183445;font:17px/1.65 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:36px 22px}
+h1{font-size:36px;line-height:1.2;margin:10px 0}
+h2{font-size:24px;line-height:1.3}
+h3{font-size:19px}
+section{background:#fff;border:1px solid #dbe3df;border-radius:18px;padding:24px;margin:22px 0}
+.label{color:#367365;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:1px}
+.formula{background:#eaf5f0;padding:16px;border-radius:10px;font-weight:650}
+.notice{padding:16px 20px;background:#fff4dc;border-left:4px solid #d29524;border-radius:8px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:normal}
+td,th{text-align:left;padding:12px;border-bottom:1px solid #e1e7e4;vertical-align:top}
+th{background:#f0f5f2}
+.muted{color:#526870}
+.two,.three{display:grid;gap:12px}
+.two{grid-template-columns:1fr 1fr}
+.three{grid-template-columns:1fr 1fr 1fr}
+.card{padding:18px;background:#faf9f4;border-radius:12px}
+.card b{display:block;margin-bottom:4px}
+.step{display:grid;grid-template-columns:42px 1fr;gap:14px;margin:16px 0}
+.num{width:38px;height:38px;border-radius:50%;background:#163545;color:#fff;display:grid;place-items:center;font-weight:700}
+.step p{margin:0}
+pre{margin:0;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;background:#f7faf8;border-radius:12px;padding:14px 16px}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#f0f5f2;padding:2px 6px;border-radius:6px}
+li{margin:8px 0}
+footer{font-size:14px;color:#526870}
+@media(max-width:700px){
+  .two,.three{grid-template-columns:1fr}
+  main{padding:20px 12px}
+  section{padding:18px}
+  h1{font-size:29px}
+  td,th{padding:9px;font-size:15px}
+}
+@media print{
+  body{background:#fff}
+  main{padding:0}
+  section{break-inside:avoid}
+}
+</style></head>
+<body><main>
+<div class="label">Prompt’d · Firebase integration · Draft for review</div>
+<h1>Moving Prompt’d matchups to real Firebase</h1>
+<p>This page covers what is needed to move the completed Prompt’d matchup flow (Sections 1–10 of <code>docs/plans/PROMPTD_MATCHUP_IMPLEMENTATION.md</code>) from the local Firebase emulators onto the real <code>socialdeck-dev</code> project.</p>
+<p class="notice"><b>Approval gate.</b> No code changes, no rule deploys, no function deploys, and no commits have been run for real Firebase yet. Every file edit and deploy command must be shown first and explicitly approved.</p>
+
+<section>
+<h2>1. What gets deployed to <code>socialdeck-dev</code></h2>
+<h3>Backend functions</h3>
+<p>Cloud deploys use <code>backend/promptd/firebase.cloud.json</code> (codebase <code>promptd</code>, Node 22) and run the predeploy scripts <code>check:cloud</code> and <code>sync</code> from <code>backend/promptd/package.json</code>:</p>
+<pre>firebase deploy --project socialdeck-dev --config backend/promptd/firebase.cloud.json --only functions:promptd</pre>
+<div class="scroll"><table><thead><tr><th>Function</th><th>Role</th><th>Current cloud status</th></tr></thead><tbody>
+<tr><td><code>startPromptdGame</code></td><td>Validates 4–8 ready players (7 cards + approved AI setup), writes <code>promptdGames/{gameId}</code> and <code>matches/r{round}m{index}</code> via <code>matchups.mjs</code>, sets <code>pickEndsAt</code> (<code>Start + 30s</code>: ~10s intros + 20s picking), flips party to <code>playing</code>, returns active <code>gameId</code> on reopen</td><td>Blocked by local-emulator-only guard</td></tr>
+<tr><td><code>closePromptdPick</code></td><td>Transactional server check; flips <code>phase</code> from <code>picking</code> to <code>voting</code> only when every current-round slot is filled or <code>pickEndsAt</code> has passed</td><td>Blocked by local-emulator-only guard</td></tr>
+<tr><td><code>getPromptdGamePreparation</code>, <code>retryPromptdGamePreparation</code></td><td>Ibrahim’s local preparation status and retry callables</td><td>Blocked by local-emulator-only guard</td></tr>
+<tr><td><code>getPromptConfiguration</code>, <code>generatePromptExamples</code>, <code>generateNextPrompts</code>, <code>submitPromptFeedback</code></td><td>Existing Prompt’d AI setup callables</td><td>Already wired for cloud</td></tr>
+</tbody></table></div>
+
+<h3>Firestore &amp; Storage rules</h3>
+<div class="scroll"><table><thead><tr><th>Rules file</th><th>Used by</th><th>Deploy to <code>socialdeck-dev</code>?</th></tr></thead><tbody>
+<tr><td><code>firestore.rules</code></td><td>Real Firebase project (<code>firebase.json</code>)</td><td><b>Yes</b> — adds <code>promptdGames/{gameId}</code> and <code>matches/{matchId}</code> rules (signed-in member reads; player can update only <code>picks.{uid}</code> while <code>phase == 'picking'</code> and before <code>pickEndsAt</code>)</td></tr>
+<tr><td><code>firestore.gameplay-test.rules</code></td><td>Local emulator only (<code>firebase.gameplay-test.json</code>)</td><td><b>No</b> — local emulator test harness only</td></tr>
+<tr><td><code>storage.rules</code></td><td>Real Firebase project (<code>firebase.json</code>)</td><td>Already allows owner write/delete and signed-in read on <code>partySessionsMedia/{partyId}/{userId}/{fileName}</code></td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>2. What still points at local emulators</h2>
+<h3>Backend (<code>backend/promptd/functions/src/index.mjs</code>)</h3>
+<ul>
+  <li><code>localGameAction</code> and <code>closePromptdPick</code> throw <code>failed-precondition</code> unless <code>emulator &amp;&amp; GCLOUD_PROJECT === 'demo-socialdeck-gameplay'</code>.</li>
+  <li><code>gameplayFirestore()</code> opens a secondary Admin app targeting <code>socialdeck-dev</code> as a local iOS emulator workaround. On real cloud, default <code>getFirestore()</code> already uses <code>socialdeck-dev</code>.</li>
+  <li><code>authorizedUid</code> in <code>access.mjs</code> defaults to <code>allowlist</code> mode on cloud (<code>PROMPTD_TESTER_UIDS</code>). Gameplay callables need to be checked against signed-in party membership rather than only AI testers.</li>
+</ul>
+
+<h3>Flutter app</h3>
+<div class="scroll"><table><thead><tr><th>File</th><th>Current local-only behavior</th><th>Needed for real Firebase</th></tr></thead><tbody>
+<tr><td><code>lib/config/local_gameplay.dart</code></td><td>Defines <code>SOCIALDECK_LOCAL_GAMEPLAY</code>, <code>SOCIALDECK_LOCAL_TEST_LOGIN</code>, <code>SOCIALDECK_LOCAL_HOST</code>, and emulator endpoint <code>http://$host:5201/demo-socialdeck-gameplay/us-central1/...</code></td><td>Keep debug emulator overrides; resolve cloud URLs (<code>https://us-central1-socialdeck-dev.cloudfunctions.net/...</code>) when local flag is off</td></tr>
+<tr><td><code>lib/features/party/presentation/party_lobby_page.dart</code></td><td>Start button only calls <code>_startGameplay</code> when <code>LocalGameplay.enabled</code> is true (normal mode calls older <code>startGame</code>); active-game auto-rejoin is also gated on <code>LocalGameplay.enabled</code></td><td>Enable <code>_startGameplay</code> and active-game rejoin for Prompt’d parties on real <code>socialdeck-dev</code></td></tr>
+<tr><td><code>lib/features/promptd/data/game_preparation_repository.dart</code></td><td>Throws if <code>!LocalGameplay.enabled</code> and only posts to <code>LocalGameplay.endpoint</code></td><td>Support cloud callable endpoint when local mode is off</td></tr>
+<tr><td><code>lib/features/promptd/data/promptd_game_repository.dart</code></td><td><code>writePick</code> and <code>closePickIfReady</code> return early when <code>!LocalGameplay.enabled</code></td><td>Allow Firestore pick writes and cloud <code>closePromptdPick</code> calls on real Firebase</td></tr>
+<tr><td><code>lib/features/promptd/providers/promptd_game_provider.dart</code></td><td>Returns <code>Stream.value(null)</code> when <code>!LocalGameplay.enabled</code></td><td>Stream real <code>promptdGames/{gameId}</code> and <code>matches</code> documents</td></tr>
+<tr><td><code>lib/main.dart</code> &amp; <code>lib/config/routes/routes.dart</code></td><td>Only connect emulators / auto-login <code>host@local.test</code> / jump to <code>/home/party/123456</code> when local flags are passed</td><td>Leave as debug-only; plain <code>flutter run</code> already points at <code>socialdeck-dev</code></td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>3. Why the minimum player count stays 4</h2>
+<p class="formula">Enforced in <code>game-start.mjs</code>, <code>matchups.mjs</code> (4–8 players), and Ibrahim’s <code>gameplay.mjs</code> (4, 6, 8).<br><code>Party.minPlayers</code> in <code>party_models.dart</code> is 2 for generic lobbies, and Prompt’d Flutter views have no hardcoded minimum.</p>
+<ul>
+  <li>In Prompt’d, players inside a match cannot vote on their own match. With only 2 or 3 players, everyone is inside the single match and <b>zero outside voters</b> exist.</li>
+  <li>Ibrahim’s prompt generator (<code>gameplay.mjs</code>) and pair scoring (<code>backend/leaderboards</code>) both expect at least 4 players.</li>
+  <li>Keeping the 4-player minimum intact avoids shipping a broken 2-player test workaround onto <code>Feature---Promptd</code>.</li>
+</ul>
+</section>
+
+<section>
+<h2>4. Testing plan with real devices &amp; real Storage photos</h2>
+<p>Neither <code>Prompt'd Dev</code> nor <code>Party Dev</code> can inject bot players into a live Firebase party, and <code>seed-matchup-local.mjs</code> is locked to local emulators with dummy <code>example.invalid</code> URLs.</p>
+<div class="three">
+  <div class="card"><b>1. 3 Simulators + 1 iPhone (Recommended)</b>Boot two extra iOS simulators alongside your current simulator and physical iPhone. Four real accounts, four real decks, real Storage photos, zero bot code.</div>
+  <div class="card"><b>2. 2 Devices + 2 Seeded Seats</b>After deploying, run a standalone Admin helper script (not in app code) to add 2 ready test seats with real Storage photo URLs into one test party code.</div>
+  <div class="card"><b>3. Pre-Deploy Local Wi-Fi Test</b>Run simulator + physical iPhone with <code>SOCIALDECK_LOCAL_GAMEPLAY=true</code> and <code>SOCIALDECK_LOCAL_HOST=&lt;Mac-LAN-IP&gt;</code> plus 2 seeded seats, picking real photos on the local Storage emulator.</div>
+</div>
+</section>
+
+<section>
+<h2>5. Not yet deployed / outside this transition</h2>
+<ul>
+  <li><b>Ibrahim’s cloud prompt worker:</b> <code>startPromptdGame</code> only queues <code>promptdGameplay/{gameId}</code> for 4, 6, or 8 players, leaves <code>promptId: ''</code>, and no cloud worker is deployed yet (5- and 7-player prompt generation is not wired in <code>gameplay.mjs</code>).</li>
+  <li><b>Firestore vote persistence:</b> <code>PromptdRoundFlowPage</code> runs the 15-second vote timer and local selection UI; votes are not saved to Firestore or tallied across phones yet.</li>
+  <li><b>Scoring &amp; <code>backend/leaderboards</code>:</b> <code>scores</code> stay zeros, <code>roundResults/{round}</code> stays empty, and results use <code>emptyPromptdResults</code> (no invented points or Double Kill math).</li>
+  <li><b>Round progression:</b> Moving from Round 1 voting results to Round 2 picking is not wired yet.</li>
+  <li><b>Non-host navigation on Start:</b> Only the host currently receives <code>gameId</code> from <code>startPromptdGame</code> and pushes <code>PromptdPlayPage</code>.</li>
+</ul>
+</section>
+
+<section>
+<h2>6. Open questions &amp; blockers before deploying</h2>
+<div class="step"><span class="num">1</span><p><b>Coordinate <code>functions:promptd</code> deploy with Ibrahim.</b> Deploying <code>backend/promptd/functions/src/index.mjs</code> deploys all Prompt’d functions together and runs <code>check:cloud</code>. Confirm it will not ship unfinished AI prompt changes.</p></div>
+<div class="step"><span class="num">2</span><p><b>Non-host game navigation.</b> Non-host phones need a readable <code>gameId</code> (either a field on <code>parties/{partyId}</code> or a read rule on <code>promptdRuntime/current</code>) plus auto-navigation in <code>party_lobby_page.dart</code> when <code>party.phase</code> becomes <code>playing</code>, otherwise only the host enters the round on a 4-device test.</p></div>
+<div class="step"><span class="num">3</span><p><b>Cloud auth allowlist (<code>access.mjs</code>).</b> <code>authorizedUid</code> defaults to <code>allowlist</code> mode outside the emulator. Confirm gameplay callables allow any signed-in party member on <code>socialdeck-dev</code>.</p></div>
+<div class="step"><span class="num">4</span><p><b>AI setup requirement on Start.</b> <code>game-start.mjs</code> requires an unexpired <code>aiSetup/current</code> + <code>promptdSessions/{sessionId}</code> with 5 accepted prompts. Verify hosted AI setup works for all test accounts on <code>socialdeck-dev</code>.</p></div>
+<div class="step"><span class="num">5</span><p><b>Three-person scoring decision.</b> Decide after testing whether to extend <code>backend/leaderboards</code> for throuples (5- and 7-player rooms) or leave odd-room rounds unscored.</p></div>
+<div class="step"><span class="num">6</span><p><b>Local-only workaround cleanup.</b> Review <code>patch-functions-config.mjs</code> (local <code>firebase-tools@14</code> postinstall patch) and <code>gameplayFirestore()</code> in <code>index.mjs</code> before cloud deploy.</p></div>
+</section>
+
+<footer>
+  <p>Source of truth for completed local matchup build: <code>docs/plans/PROMPTD_MATCHUP_IMPLEMENTATION.md</code>. Companion Markdown copy: <code>docs/plans/firebase-integration.md</code>.</p>
+</footer>
+</main></body></html>

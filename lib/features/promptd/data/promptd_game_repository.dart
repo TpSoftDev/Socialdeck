@@ -26,9 +26,7 @@ class PromptdGameRepository {
   final String uid;
   final FirebaseFirestore _db;
 
-  // Prompt'd Dev keeps the in-memory fixture, so this is a no-op there.
   Future<void> writePick(String gameId, String? imagePath) async {
-    if (!LocalGameplay.enabled) return;
     final gameRef = _db.doc('promptdGames/$gameId');
     final game = await gameRef.get();
     final data = game.data();
@@ -62,15 +60,15 @@ class PromptdGameRepository {
   // Asks the server to flip phase from picking to voting when every slot
   // is filled or pickEndsAt has passed. Server rules stay the authority.
   Future<void> closePickIfReady(String gameId) async {
-    if (!LocalGameplay.enabled) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
+    final projectId = FirebaseAuth.instance.app.options.projectId;
     final token = await user.getIdToken();
     final client = http.Client();
     try {
       await client
           .post(
-            LocalGameplay.endpoint('closePromptdPick'),
+            LocalGameplay.resolveEndpoint(projectId, 'closePromptdPick'),
             headers: {
               'Content-Type': 'application/json',
               'Authorization': 'Bearer $token',
