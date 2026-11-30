@@ -27,6 +27,25 @@ class PromptdRoundFlowPage extends StatefulWidget {
   final ValueChanged<String>? onVoteSelected;
   final VoidCallback? onRoundFinished;
 
+  // Builds the reveal sequence so the number of card stages matches
+  // the match size: 2 for a pair, 3 for a throuple.
+  static List<PromptdRevealStage> revealStagesForCount(int submissionCount) {
+    return [
+      PromptdRevealStage.prompt,
+      PromptdRevealStage.minimized,
+      if (submissionCount >= 1) PromptdRevealStage.firstCard,
+      if (submissionCount >= 2) ...[
+        PromptdRevealStage.transition,
+        PromptdRevealStage.secondCard,
+      ],
+      if (submissionCount >= 3) ...[
+        PromptdRevealStage.transition,
+        PromptdRevealStage.thirdCard,
+      ],
+      PromptdRevealStage.finished,
+    ];
+  }
+
   @override
   State<PromptdRoundFlowPage> createState() =>
       _PromptdRoundFlowPageState();
@@ -131,31 +150,20 @@ class _PromptdRoundFlowPageState
       _phase = PromptdScreenPhase.scenarioReveal;
     });
 
-    final stages = [
-      PromptdRevealStage.prompt,
-      PromptdRevealStage.minimized,
-      PromptdRevealStage.firstCard,
-      PromptdRevealStage.transition,
-      PromptdRevealStage.secondCard,
-      PromptdRevealStage.finished,
-    ];
+    final stages = PromptdRoundFlowPage.revealStagesForCount(
+      widget.scenario.submissions.length,
+    );
 
     for (final stage in stages) {
       final duration = switch (stage) {
-        PromptdRevealStage.prompt =>
-          SDeckMotionDuration.read,
-        PromptdRevealStage.minimized =>
-          SDeckMotionDuration.slow,
-        PromptdRevealStage.firstCard =>
-          SDeckMotionDuration.slow,
-        PromptdRevealStage.transition =>
-          SDeckMotionDuration.pause,
-        PromptdRevealStage.secondCard =>
-          SDeckMotionDuration.slow,
-        PromptdRevealStage.finished =>
-          SDeckMotionDuration.pause,
-        PromptdRevealStage.blank =>
-          SDeckMotionDuration.normal,
+        PromptdRevealStage.prompt => SDeckMotionDuration.read,
+        PromptdRevealStage.minimized => SDeckMotionDuration.slow,
+        PromptdRevealStage.firstCard => SDeckMotionDuration.slow,
+        PromptdRevealStage.transition => SDeckMotionDuration.pause,
+        PromptdRevealStage.secondCard => SDeckMotionDuration.slow,
+        PromptdRevealStage.thirdCard => SDeckMotionDuration.slow,
+        PromptdRevealStage.finished => SDeckMotionDuration.pause,
+        PromptdRevealStage.blank => SDeckMotionDuration.normal,
       };
 
       if (!await _wait(duration, generation)) {

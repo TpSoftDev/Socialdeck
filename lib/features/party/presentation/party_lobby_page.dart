@@ -1,5 +1,6 @@
 import 'package:socialdeck/config/local_gameplay.dart';
 import 'package:socialdeck/features/promptd/data/game_preparation_repository.dart';
+import 'package:socialdeck/features/promptd/presentation/promptd_play_page.dart';
 import 'package:flutter/material.dart';
 import 'package:socialdeck/features/games/providers/custom_party_preview.dart';
 import 'package:socialdeck/features/games/presentation/pages/party_topics_examples_dialog.dart';
@@ -38,6 +39,8 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
   final seenEvents = <String>{};
   bool eventsInitialized = false;
   bool _startingGame = false;
+  bool _rejoinedGame = false;
+  bool _reportedPartyGone = false;
   bool _sessionMediaCleanupStarted = false;
   // Figma lobby Cards tile after a successful pick (method name + subtitle).
   String? _selectedCardsMethodTitle;
@@ -59,10 +62,30 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
 
   Future<void> _startGameplay(String partyId) async {
     if (_startingGame) return;
+    _rejoinedGame = true;
     setState(() => _startingGame = true);
     final repository = GamePreparationRepository();
     try {
-      await repository.call('startPromptdGame', partyId);
+      final result = await repository.call('startPromptdGame', partyId);
+      final gameId = result['gameId'] as String?;
+      if (!mounted || gameId == null || gameId.isEmpty) return;
+      await Navigator.of(context, rootNavigator: true).push(
+        PageRouteBuilder<void>(
+          transitionDuration: SDeckMotionDuration.normal,
+          reverseTransitionDuration: SDeckMotionDuration.normal,
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              PromptdPlayPage(gameId: gameId),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: SDeckMotionCurve.easeIn,
+              ),
+              child: child,
+            );
+          },
+        ),
+      );
     } catch (error) {
       if (mounted) {
         _showToast(
@@ -75,6 +98,17 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
       repository.close();
       if (mounted) setState(() => _startingGame = false);
     }
+  }
+
+  // A missing party is a toast, then Home. Not a custom screen.
+  void _reportPartyGone(String message) {
+    if (_reportedPartyGone) return;
+    _reportedPartyGone = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      partyToast(context, message);
+      if (GoRouter.maybeOf(context) != null) context.go('/home');
+    });
   }
 
   Future<bool> command(Future<bool> Function(PartyActionsNotifier) run) async {
@@ -124,25 +158,10 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
         child: snapshot.when(
           skipLoadingOnRefresh: false,
           loading: () => const Center(child: CircularProgressIndicator()),
-          error:
-              (e, _) => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(partyErrorMessage(e)),
-                    TextButton(
-                      onPressed:
-                          () =>
-                              ref.invalidate(partyByIdProvider(widget.partyId)),
-                      child: const Text('Retry'),
-                    ),
-                    TextButton(
-                      onPressed: () => context.go('/home'),
-                      child: const Text('Home'),
-                    ),
-                  ],
-                ),
-              ),
+          error: (e, _) {
+            _reportPartyGone(partyErrorMessage(e));
+            return const SizedBox.shrink();
+          },
           data: (party) {
             if (party?.phase == PartyPhase.closed) {
               // A disbanded lobby goes straight Home; cleanup must not delay exit.
@@ -154,26 +173,15 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
               return const SizedBox.shrink();
             }
             if (party == null || !party.members.containsKey(uid)) {
-              // Kicked / disbanded / missing: wipe this user's session media once.
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 _cleanupSessionMediaIfNeeded(widget.partyId, uid);
               });
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      party == null
-                          ? 'This party is no longer available.'
-                          : 'You are no longer in this party.',
-                    ),
-                    FilledButton(
-                      onPressed: () => context.go('/home'),
-                      child: const Text('Home'),
-                    ),
-                  ],
-                ),
+              _reportPartyGone(
+                party == null
+                    ? 'This party is no longer available.'
+                    : 'You are no longer in this party.',
               );
+              return const SizedBox.shrink();
             }
             // IA: Firebase is authoritative after restart and for other party members.
             final savedSetup = ref.watch(savedPartyAiSetupProvider(party.id));
@@ -186,6 +194,16 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
                     )['$uid:${party.id}'];
             final host = party.hostId == uid;
             final lobby = party.phase == PartyPhase.lobby;
+            if (LocalGameplay.enabled &&
+                host &&
+                party.phase == PartyPhase.playing &&
+                !_rejoinedGame &&
+                !_startingGame) {
+              _rejoinedGame = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) _startGameplay(party.id);
+              });
+            }
             final me = party.members[uid]!;
             final ready = party.isReady(uid);
             final handSnapshot = ref.watch(partyHandProvider(party.id));
@@ -1238,42 +1256,25 @@ class PartySessionPage extends ConsumerWidget {
             () => const Scaffold(
               body: Center(child: CircularProgressIndicator()),
             ),
-        error:
-            (error, _) => Scaffold(
-              body: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(partyErrorMessage(error)),
-                    TextButton(
-                      onPressed: () => retryPartySession(ref),
-                      child: const Text('Retry'),
-                    ),
-                    TextButton(
-                      onPressed: () => context.go('/home'),
-                      child: const Text('Home'),
-                    ),
-                  ],
-                ),
-              ),
-            ),
+        error: (error, _) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted) partyToast(context, partyErrorMessage(error));
+          });
+          return const SizedBox.shrink();
+        },
         data:
             (party) =>
                 party != null && party.phase != PartyPhase.closed
                     ? PartyLobbyPage(partyId: party.id)
-                    : Scaffold(
-                      body: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Text('You are not in a party.'),
-                            TextButton(
-                              onPressed: () => context.go('/home'),
-                              child: const Text('Home'),
-                            ),
-                          ],
-                        ),
-                      ),
+                    : Builder(
+                      builder: (context) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (context.mounted) {
+                            partyToast(context, 'You are not in a party.');
+                          }
+                        });
+                        return const SizedBox.shrink();
+                      },
                     ),
       );
 }

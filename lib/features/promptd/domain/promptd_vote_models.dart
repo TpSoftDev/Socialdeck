@@ -1,5 +1,16 @@
+/*------------------------- promptd_vote_models.dart ------------------------*/
+// Domain models and phase enums for Prompt'd reveal, voting, and results.
+// Shared between the reveal stage, voting stack, and round flow page so
+// pairs (2 submissions) and throuples (3 submissions) use the same contract.
+//
+// Usage:
+//   PromptdScenario(id: 'm1', prompt: '...', submissions: [...], roundNumber: 1)
+/*--------------------------------------------------------------------------*/
+
+//-------------------------------- Imports --------------------------------//
 import 'package:flutter/material.dart';
 
+//--------------------------------- Enums ---------------------------------//
 enum PromptdOutcome {
   winner,
   loser,
@@ -16,6 +27,7 @@ enum PromptdScreenPhase {
   results,
 }
 
+// Reveal order for a match. Throuples play thirdCard after a transition beat.
 enum PromptdRevealStage {
   blank,
   prompt,
@@ -23,9 +35,11 @@ enum PromptdRevealStage {
   firstCard,
   transition,
   secondCard,
+  thirdCard,
   finished,
 }
 
+//--------------------------- PromptdSubmission ---------------------------//
 @immutable
 class PromptdSubmission {
   const PromptdSubmission({
@@ -45,6 +59,7 @@ class PromptdSubmission {
   final String? playerName;
 }
 
+//---------------------------- PromptdScenario ----------------------------//
 @immutable
 class PromptdScenario {
   const PromptdScenario({
@@ -60,6 +75,7 @@ class PromptdScenario {
   final int roundNumber;
 }
 
+//--------------------------- PromptdVoteResult ---------------------------//
 @immutable
 class PromptdVoteResult {
   const PromptdVoteResult({
@@ -77,6 +93,7 @@ class PromptdVoteResult {
   int get voteCount => voterIds.length;
 }
 
+//-------------------------- PromptdRoundResults --------------------------//
 @immutable
 class PromptdRoundResults {
   const PromptdRoundResults({

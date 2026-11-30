@@ -18,7 +18,11 @@ import 'package:socialdeck/features/promptd/presentation/round/universal_edge_ca
 import 'package:socialdeck/features/promptd/presentation/round/waiting_free_phase_view.dart';
 import 'package:socialdeck/features/promptd/presentation/round/waiting_plus_phase_view.dart';
 import 'package:socialdeck/features/promptd/presentation/standings/promptd_leaderboard_row.dart';
+import 'package:socialdeck/features/promptd/domain/promptd_match_fixture.dart';
+import 'package:socialdeck/features/promptd/domain/promptd_room_fixture.dart';
 import 'package:socialdeck/features/promptd/domain/promptd_standing.dart';
+import 'package:socialdeck/features/promptd/domain/promptd_vote_handoff.dart';
+import 'package:socialdeck/features/promptd/presentation/promptd_round_flow_page.dart';
 import 'package:socialdeck/features/promptd/presentation/standings/standings_mapper.dart';
 import 'package:socialdeck/features/promptd/presentation/standings/standings_reveal.dart';
 import 'package:socialdeck/features/promptd/presentation/announcement/promptd_announcement_view.dart';
@@ -26,8 +30,34 @@ import 'package:socialdeck/features/promptd/presentation/conclusion/promptd_conc
 import 'package:socialdeck/features/promptd/presentation/shell/promptd_fade_through.dart';
 
 //------------------------------- PromptDevToolsPage ---------------------------//
-class PromptDevToolsPage extends StatelessWidget {
+class PromptDevToolsPage extends StatefulWidget {
   const PromptDevToolsPage({super.key});
+
+  @override
+  State<PromptDevToolsPage> createState() => _PromptDevToolsPageState();
+}
+
+class _PromptDevToolsPageState extends State<PromptDevToolsPage> {
+  // Starts on the pair so the first glance already has two names.
+  PromptdMatchFixture _fixture = PromptdMatchFixture.pair();
+
+  String get _line {
+    final names = _fixture.slots.map((slot) => slot.playerName).join(', ');
+    return '$names · ${_fixture.slotCount} slots';
+  }
+
+  void _openRound({required String title, required String body}) {
+    final opponentName = _opponentLine(_fixture);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => RoundIntroductionDevPage(
+          roundTitle: title,
+          roundBody: body,
+          opponentName: opponentName,
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +77,41 @@ class PromptDevToolsPage extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    SDeckSolidButton(
+                      text: 'Pair',
+                      size: SDeckButtonSize.medium,
+                      onPressed: () => setState(() {
+                        _fixture = PromptdMatchFixture.pair();
+                      }),
+                    ),
+                    const SizedBox(height: SDeckSpace.gap16),
+                    SDeckSolidButton(
+                      text: 'Throuple',
+                      size: SDeckButtonSize.medium,
+                      onPressed: () => setState(() {
+                        _fixture = PromptdMatchFixture.throuple();
+                      }),
+                    ),
+                    const SizedBox(height: SDeckSpace.gap16),
+                    Text(
+                      _line,
+                      style: Theme.of(context).textTheme.bodyLarge,
+                    ),
+                    const SizedBox(height: SDeckSpace.gap16),
+                    SDeckSolidButton(
+                      text: 'Room of 4',
+                      size: SDeckButtonSize.medium,
+                      onPressed: () =>
+                          _openRoom(context, PromptdRoomFixture.four()),
+                    ),
+                    const SizedBox(height: SDeckSpace.gap16),
+                    SDeckSolidButton(
+                      text: 'Room of 5',
+                      size: SDeckButtonSize.medium,
+                      onPressed: () =>
+                          _openRoom(context, PromptdRoomFixture.five()),
+                    ),
+                    const SizedBox(height: SDeckSpace.gap16),
                     SDeckSolidButton(
                       text: 'Leaderboards',
                       size: SDeckButtonSize.medium,
@@ -86,15 +151,20 @@ class PromptDevToolsPage extends StatelessWidget {
                     SDeckSolidButton(
                       text: 'Round 1',
                       size: SDeckButtonSize.medium,
-                      onPressed:
-                          () => context.push(AppPaths.roundIntroductionDev),
+                      onPressed: () => _openRound(
+                        title: 'Round 1',
+                        body:
+                            'You have 20 seconds to choose and place your card.',
+                      ),
                     ),
                     const SizedBox(height: SDeckSpace.gap16),
                     SDeckSolidButton(
                       text: 'Round 2',
                       size: SDeckButtonSize.medium,
-                      onPressed:
-                          () => context.push(AppPaths.round2IntroductionDev),
+                      onPressed: () => _openRound(
+                        title: 'Round 2',
+                        body: 'Another chance to enter the lead.',
+                      ),
                     ),
                     const SizedBox(height: SDeckSpace.gap16),
                     SDeckSolidButton(
@@ -107,7 +177,15 @@ class PromptDevToolsPage extends StatelessWidget {
                     SDeckSolidButton(
                       text: 'Selecting Card',
                       size: SDeckButtonSize.medium,
-                      onPressed: () => context.push(AppPaths.selectingCardDev),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder:
+                                (context) =>
+                                    _FixtureSelectingPage(fixture: _fixture),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: SDeckSpace.gap16),
                     SDeckSolidButton(
@@ -180,7 +258,7 @@ class RoundIntroductionDevPage extends StatefulWidget {
     super.key,
     this.roundTitle = 'Round 1',
     this.roundBody = 'You have 20 seconds to choose and place your card.',
-    this.opponentName = 'tpsoftdev',
+    this.opponentName = 'Hugo',
     this.showOpponentProfile = true,
   });
 
@@ -250,6 +328,467 @@ class _RoundIntroductionDevPageState extends State<RoundIntroductionDevPage> {
           roundBody: widget.roundBody,
           opponentName: widget.opponentName,
           showOpponentProfile: widget.showOpponentProfile,
+        ),
+      ),
+    );
+  }
+}
+
+// The first slot is this phone. The introduction and the card bar name the others.
+String _opponentLine(PromptdMatchFixture fixture) {
+  final others = fixture.slots.skip(1).map((slot) => slot.playerName).toList();
+  if (others.length == 1) return others.single;
+  return '${others[0]} and ${others[1]}';
+}
+
+enum _RoomStep { intro, pick, waiting, payload }
+
+// Same fade the other pages use. The room opens on the intro screen.
+void _openRoom(BuildContext context, PromptdRoomFixture room) {
+  Navigator.of(context).push(
+    PageRouteBuilder<void>(
+      transitionDuration: SDeckMotionDuration.normal,
+      reverseTransitionDuration: SDeckMotionDuration.normal,
+      pageBuilder: (context, animation, secondaryAnimation) =>
+          _RoomPathPage(startingRoom: room),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        return FadeTransition(
+          opacity: CurvedAnimation(
+            parent: animation,
+            curve: SDeckMotionCurve.easeIn,
+          ),
+          child: child,
+        );
+      },
+    ),
+  );
+}
+
+//------------------------------- _RoomPathPage ------------------------------//
+class _RoomPathPage extends StatefulWidget {
+  const _RoomPathPage({required this.startingRoom});
+
+  final PromptdRoomFixture startingRoom;
+
+  @override
+  State<_RoomPathPage> createState() => _RoomPathPageState();
+}
+
+class _RoomPathPageState extends State<_RoomPathPage> {
+  late PromptdRoomFixture _room = widget.startingRoom;
+  _RoomStep _step = _RoomStep.intro;
+
+  // Same frames as Round Introduction: blank, the round, blank, the opponent.
+  int _intro = 0;
+
+  // 0 none, 1 blue, 2 lifted, 3 down on the image, 4 back in the hand.
+  int _pose = 0;
+  int? _selected;
+  int? _placedIndex;
+  bool _timesUp = false;
+  DateTime? _pickEndsAt;
+  Timer? _clock;
+  Timer? _hold;
+
+  @override
+  void initState() {
+    super.initState();
+    _advanceIntro();
+  }
+
+  // Round Introduction holds each frame for pause plus normal. The hand
+  // starts after the opponent frame, and the 20 seconds start with it.
+  void _advanceIntro() {
+    _hold?.cancel();
+    _hold = Timer(SDeckMotionDuration.pause + SDeckMotionDuration.normal, () {
+      if (!mounted || _step != _RoomStep.intro) return;
+      if (_intro >= 3) {
+        setState(_beginPick);
+        return;
+      }
+      setState(() => _intro++);
+      _advanceIntro();
+    });
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    _hold?.cancel();
+    super.dispose();
+  }
+
+  void _beginPick() {
+    _pickEndsAt = DateTime.now().add(const Duration(seconds: 20));
+    _step = _RoomStep.pick;
+    _clock?.cancel();
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  int get _secondsLeft {
+    final ends = _pickEndsAt;
+    if (ends == null) return 20;
+    final seconds = ends.difference(DateTime.now()).inSeconds;
+    if (seconds < 0) return 0;
+    return seconds;
+  }
+
+  void _tick() {
+    if (!mounted || _timesUp) return;
+    if (_step == _RoomStep.waiting) {
+      if (_secondsLeft > 0) {
+        setState(() {});
+        return;
+      }
+      // The shared clock is done, so the round closes onto the match list.
+      setState(() => _step = _RoomStep.payload);
+      return;
+    }
+    if (_step != _RoomStep.pick) return;
+    if (_secondsLeft > 0 || _pose == 1 || _pose == 2) {
+      setState(() {});
+      return;
+    }
+    _hold?.cancel();
+    if (_pose == 3) {
+      setState(() => _step = _RoomStep.waiting);
+      return;
+    }
+    setState(() => _timesUp = true);
+    _hold = Timer(SDeckMotionDuration.pause + SDeckMotionDuration.normal, () {
+      if (!mounted) return;
+      setState(() => _step = _RoomStep.payload);
+    });
+  }
+
+  // Waiting has no change control. This returns to the card on the image
+  // while the shared clock is still running.
+  void _changeCard() {
+    if (_step != _RoomStep.waiting || _secondsLeft == 0) return;
+    setState(() {
+      _step = _RoomStep.pick;
+      _pose = 3;
+    });
+  }
+
+  void _place(int index) {
+    if (_step != _RoomStep.pick || _timesUp) return;
+    if (_pose != 0 && _pose != 4) return;
+    setState(() {
+      _room = _room.placeCard(index);
+      _selected = index;
+      _placedIndex = null;
+      _pose = 1;
+    });
+    _advancePose();
+  }
+
+  // The card on the image can go back. Only this phone's slot clears.
+  // It returns one place to the right, still selected.
+  void _putBack() {
+    if (_pose != 3 || _timesUp || _selected == null) return;
+    _hold?.cancel();
+    final int next = _selected! + 1;
+    setState(() {
+      _room = _room.putCardBack();
+      _placedIndex = next > 6 ? 6 : next;
+      _pose = 4;
+    });
+  }
+
+  // Blue, lifted, then down. A tap on the card puts it back.
+  // If it is still down after that hold, this player waits. The shared
+  // clock is still running, because everyone shares pickEndsAt.
+  void _advancePose() {
+    _hold?.cancel();
+    _hold = Timer(SDeckMotionDuration.pause + SDeckMotionDuration.normal, () {
+      if (!mounted || _timesUp || _step != _RoomStep.pick) return;
+      if (_pose < 3) {
+        setState(() => _pose++);
+        _advancePose();
+        return;
+      }
+      if (_pose != 3) return;
+      setState(() => _step = _RoomStep.waiting);
+    });
+  }
+
+  String _payloadLine(PromptdPlacedMatch match) {
+    final slots = match.slots
+        .map((slot) => '${slot.playerName} ${slot.imagePath ?? 'empty'}')
+        .join(', ');
+    return '${match.promptId}: $slots';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mine = _room.mine;
+    final opponent = 'vs. ${_opponentLine(mine)}';
+    final left = _secondsLeft;
+    final body = switch (_step) {
+      _RoomStep.intro => RoundIntroductionPhaseView(
+        showRound: _intro == 1,
+        showOpponent: _intro == 3,
+        roundTitle: 'Round 1',
+        roundBody: 'You have 20 seconds to choose and place your card.',
+        opponentName: _opponentLine(mine),
+      ),
+      _RoomStep.pick => SelectingCardPhaseView(
+        showChrome: !_timesUp,
+        showChoice: !_timesUp,
+        showTimesUp: _timesUp,
+        prompt: mine.prompt,
+        round: 'Round 1',
+        opposingPlayer: opponent,
+        timerValue: '$left',
+        timerType: left <= 5 ? SDeckTimerType.alert : SDeckTimerType.default_,
+        selectedIndex: _pose == 0 ? null : _selected,
+        placedIndex: _pose == 4 ? _placedIndex : null,
+        showLiftedCard: _pose >= 2 && _pose < 4 && !_timesUp,
+        liftedScale: _pose >= 3 ? 0.2 : 1,
+        liftedRotation: _pose >= 3 ? -28.17 : -1.37,
+        onPlacedCardTap: _pose == 3 && !_timesUp ? _putBack : null,
+        cards: [
+          for (var i = 0; i < mine.hand.length; i++)
+            SDeckCardListEntry(
+              rotationDegrees:
+                  SDeckCardListSheet.designCards[i].rotationDegrees,
+              onTap: (_pose == 0 || _pose == 4) && !_timesUp
+                  ? () => _place(i)
+                  : null,
+            ),
+        ],
+      ),
+      _RoomStep.waiting => Column(
+        children: [
+          Expanded(
+            child: WaitingFreePhaseView(
+              showChrome: true,
+              showWait: true,
+              round: 'Round 1',
+              opposingPlayer: opponent,
+              timerValue: '$left',
+              timerType:
+                  left <= 5 ? SDeckTimerType.alert : SDeckTimerType.enlarged,
+            ),
+          ),
+          if (left > 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: SDeckSpace.margin16),
+              child: SDeckTextButton(
+                text: 'Change card',
+                onPressed: _changeCard,
+              ),
+            ),
+        ],
+      ),
+      _RoomStep.payload => ListView(
+        padding: const EdgeInsets.all(SDeckSpace.margin24),
+        children: [
+          for (var i = 0; i < _room.payload.length; i++) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: SDeckSpace.gap8),
+              child: Text(
+                _payloadLine(_room.payload[i]),
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: SDeckSpace.gap16),
+              child: SDeckSolidButton(
+                text: 'Open vote flow (${_room.payload[i].slots.length} cards)',
+                size: SDeckButtonSize.medium,
+                onPressed: () {
+                  final scenario = promptdScenarioFromMatch(
+                    match: _room.payload[i],
+                    roundNumber: 1,
+                    matchIndex: i,
+                    brightness: Theme.of(context).brightness,
+                  );
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => PromptdRoundFlowPage(
+                        scenario: scenario,
+                        results: emptyPromptdResults,
+                        currentPlayerId: 'amy',
+                        onRoundFinished: () => Navigator.of(context).pop(),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ],
+      ),
+    };
+    return Scaffold(
+      backgroundColor: context.semantic.surface,
+      body: SafeArea(
+        child: AnimatedSwitcher(
+          duration: SDeckMotionDuration.normal,
+          switchInCurve: SDeckMotionCurve.easeIn,
+          switchOutCurve: SDeckMotionCurve.easeIn,
+          child: KeyedSubtree(key: ValueKey(_step), child: body),
+        ),
+      ),
+    );
+  }
+}
+
+//----------------------------- _FixtureSelectingPage ------------------------//
+class _FixtureSelectingPage extends StatefulWidget {
+  const _FixtureSelectingPage({required this.fixture});
+
+  final PromptdMatchFixture fixture;
+
+  @override
+  State<_FixtureSelectingPage> createState() => _FixtureSelectingPageState();
+}
+
+class _FixtureSelectingPageState extends State<_FixtureSelectingPage> {
+  late PromptdMatchFixture _fixture = widget.fixture;
+
+  // 0 is the hand. 1 is blue. 2 is lifted. 3 is shrunk onto the image.
+  int _playBeat = 0;
+  int? _selected;
+  Timer? _clock;
+  Timer? _play;
+  bool _cleared = false;
+  bool _timesUp = false;
+  bool _waiting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    _play?.cancel();
+    super.dispose();
+  }
+
+  void _tick() {
+    if (!mounted || _cleared) return;
+    if (_waiting || _selected != null) {
+      setState(() {});
+      return;
+    }
+    if (_fixture.secondsLeft(DateTime.now()) > 0) {
+      setState(() {});
+      return;
+    }
+    // The run-out page holds a blank beat, then shows Time's Up.
+    _clock?.cancel();
+    setState(() => _cleared = true);
+    _clock = Timer(SDeckMotionDuration.pause + SDeckMotionDuration.normal, () {
+      if (!mounted) return;
+      setState(() => _timesUp = true);
+    });
+  }
+
+  // Blue in the hand, then lift, then shrink. Waiting starts after that.
+  void _place(int index) {
+    if (_cleared || _waiting || _playBeat != 0) return;
+    if (_fixture.slots.first.imagePath != null) return;
+    setState(() {
+      _fixture = _fixture.placeCard(index);
+      _selected = index;
+      _playBeat = 1;
+    });
+    _advancePlay();
+  }
+
+  void _advancePlay() {
+    _play?.cancel();
+    _play = Timer(SDeckMotionDuration.pause + SDeckMotionDuration.normal, () {
+      if (!mounted || _cleared) return;
+      if (_playBeat < 3) {
+        setState(() => _playBeat++);
+        _advancePlay();
+        return;
+      }
+      setState(() => _waiting = true);
+    });
+  }
+
+  void _putBack() {
+    if (_cleared || _waiting || _playBeat != 3) return;
+    _play?.cancel();
+    setState(() {
+      _fixture = _fixture.putCardBack();
+      _selected = null;
+      _playBeat = 0;
+    });
+  }
+
+  // Dev-only switch. The game screen has no close control.
+  void _closePick() {
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = _fixture.secondsLeft(DateTime.now());
+    if (_waiting) {
+      return Scaffold(
+        backgroundColor: context.semantic.surface,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              WaitingFreePhaseView(
+                showChrome: true,
+                showWait: true,
+                round: 'Round 1',
+                opposingPlayer: 'vs. ${_opponentLine(_fixture)}',
+                timerValue: '$left',
+                timerType:
+                    left <= 5 ? SDeckTimerType.alert : SDeckTimerType.enlarged,
+              ),
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: SDeckSpace.margin16),
+                  child: SDeckTextButton(
+                    text: 'Close round',
+                    onPressed: _closePick,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    final tilts = SDeckCardListSheet.designCards;
+    return Scaffold(
+      backgroundColor: context.semantic.surface,
+      body: SafeArea(
+        child: SelectingCardPhaseView(
+          showChrome: !_cleared,
+          showChoice: !_cleared,
+          showTimesUp: _timesUp,
+          prompt: _fixture.prompt,
+          round: 'Round 1',
+          opposingPlayer: 'vs. ${_opponentLine(_fixture)}',
+          timerValue: '$left',
+          timerType:
+              left <= 5 ? SDeckTimerType.alert : SDeckTimerType.default_,
+          selectedIndex: _playBeat >= 1 ? _selected : null,
+          showLiftedCard: _playBeat >= 2 && !_cleared,
+          liftedScale: _playBeat >= 3 ? 0.2 : 1,
+          liftedRotation: _playBeat >= 3 ? -28.17 : -1.37,
+          onPlacedCardTap: _playBeat == 3 && !_cleared ? _putBack : null,
+          cards: [
+            for (var i = 0; i < _fixture.hand.length; i++)
+              SDeckCardListEntry(
+                rotationDegrees: tilts[i].rotationDegrees,
+                onTap: _playBeat == 0 ? () => _place(i) : null,
+              ),
+          ],
         ),
       ),
     );

@@ -37,13 +37,31 @@ String partyErrorMessage(Object? error) {
 }
 
 void partyToast(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(message),
-      duration: const Duration(milliseconds: 3500),
-      showCloseIcon: true,
+  final overlay = Overlay.maybeOf(context);
+  if (overlay == null) return;
+  late OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (context) => Positioned(
+      top: MediaQuery.paddingOf(context).top + SDeckSpace.padding12,
+      left: SDeckSpace.padding16,
+      right: SDeckSpace.padding16,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: SDeckToast(
+          status: SDeckToastStatus.error,
+          title: 'Party',
+          description: message,
+          onDismiss: () {
+            if (entry.mounted) entry.remove();
+          },
+        ),
+      ),
     ),
   );
+  overlay.insert(entry);
+  Future<void>.delayed(SDeckMotionDuration.wait, () {
+    if (entry.mounted) entry.remove();
+  });
 }
 
 /// The dialog owns its controller until its route is disposed.

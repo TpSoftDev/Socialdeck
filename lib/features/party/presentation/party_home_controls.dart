@@ -145,6 +145,11 @@ class _PartyHomeControlsState extends ConsumerState<PartyHomeControls> {
     }
     final active = ref.watch(activePartyProvider);
     final actions = ref.watch(partyActionsProvider);
+    ref.listen(activePartyProvider, (previous, next) {
+      if (next.hasError && previous?.error != next.error) {
+        partyToast(context, partyErrorMessage(next.error));
+      }
+    });
 
     final party = active.asData?.value;
     return Column(
@@ -152,13 +157,6 @@ class _PartyHomeControlsState extends ConsumerState<PartyHomeControls> {
       children: [
         if (actions.isLoading || active.isLoading)
           const LinearProgressIndicator(),
-        if (active.hasError) ...[
-          Text(partyErrorMessage(active.error)),
-          TextButton(
-            onPressed: () => retryPartySession(ref),
-            child: const Text('Retry party connection'),
-          ),
-        ],
         if (party != null && party.phase != PartyPhase.closed) ...[
           SDeckSelectionTargetCard(
             title: "${party.members[party.hostId]?.name ?? 'Your'}'s Party",

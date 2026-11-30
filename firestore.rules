@@ -2,9 +2,34 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // IA: Leaderboard documents are written only by trusted server code.
+    // Game and matches: a roster member can read. Only that uid's pick
+    // can change, and only while picking before pickEndsAt. Clients
+    // cannot create the game or the matches.
     match /promptdGames/{gameId} {
-      allow read, write: if false;
+      allow read: if request.auth != null
+        && request.auth.uid in resource.data.playerIds;
+      allow write: if false;
+
+      match /matches/{matchId} {
+        allow read: if request.auth != null
+          && request.auth.uid in get(
+            /databases/$(database)/documents/promptdGames/$(gameId)
+          ).data.playerIds;
+        allow create, delete: if false;
+        allow update: if request.auth != null
+          && request.auth.uid in resource.data.players
+          && get(
+            /databases/$(database)/documents/promptdGames/$(gameId)
+          ).data.phase == 'picking'
+          && request.time < get(
+            /databases/$(database)/documents/promptdGames/$(gameId)
+          ).data.pickEndsAt
+          && request.resource.data.diff(resource.data)
+            .affectedKeys().hasOnly(['picks'])
+          && request.resource.data.picks.diff(resource.data.picks)
+            .affectedKeys().hasOnly([request.auth.uid]);
+      }
+
       match /roundResults/{roundId} {
         allow read: if request.auth != null &&
           request.auth.uid in get(/databases/$(database)/documents/promptdGames/$(gameId)).data.playerIds;

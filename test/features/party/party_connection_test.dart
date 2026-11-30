@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:socialdeck/design_system/index.dart';
 import 'package:socialdeck/features/party/party.dart';
 import 'package:socialdeck/features/party/data/party_server_snapshots.dart';
 import 'package:socialdeck/features/games/presentation/pages/invite_sheet_page.dart';
@@ -26,10 +27,9 @@ void main() {
     await expectLater(serverConfirmedSnapshots(Stream.fromIterable([
       Snapshot(true), confirmed, Snapshot(true), confirmed,
     ])), emitsInOrder([
-      emitsError(isA<PartyFailure>().having((e) => e.code, 'code', PartyError.connectionUnconfirmed)),
       same(confirmed),
-      emitsError(isA<PartyFailure>().having((e) => e.code, 'code', PartyError.connectionUnconfirmed)),
-      same(confirmed), emitsDone,
+      same(confirmed),
+      emitsDone,
     ]));
   });
   testWidgets('unconfirmed lobby hides actions and recovers automatically', (tester) async {
@@ -37,15 +37,21 @@ void main() {
     await harness.mountLive(tester, harness.RoleRepository(), updates);
     expect(find.byType(InviteSheetPage), findsOneWidget);
     updates.addError(const PartyFailure(PartyError.connectionUnconfirmed));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump();
+    await tester.pump();
     expect(find.byType(InviteSheetPage), findsNothing);
+    expect(find.byType(SDeckToast), findsOneWidget);
     expect(find.textContaining('Waiting for server confirmation'), findsOneWidget);
-    expect(find.text('Retry'), findsOneWidget);
-    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text('Home'), findsNothing);
+    tester.widget<SDeckToast>(find.byType(SDeckToast)).onDismiss?.call();
+    await tester.pump();
     updates.add(fixtures.lobby());
     await tester.pumpAndSettle();
     expect(find.byType(InviteSheetPage), findsOneWidget);
     expect(find.textContaining('Waiting for server confirmation'), findsNothing);
+    await tester.pump(SDeckMotionDuration.wait);
     await tester.pumpWidget(const SizedBox());
     unawaited(updates.close());
     await tester.pump();

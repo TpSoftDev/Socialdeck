@@ -8,6 +8,7 @@
   },
   "scripts": {
     "sync": "node scripts/sync-shared.mjs",
+    "postinstall": "node scripts/patch-functions-config.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {

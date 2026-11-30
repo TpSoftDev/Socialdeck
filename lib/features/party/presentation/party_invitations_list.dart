@@ -143,10 +143,14 @@ class _PartyInvitationsListState extends ConsumerState<PartyInvitationsList> {
         .watch(partyInvitationsProvider)
         .when(
           loading: () => const LinearProgressIndicator(),
-          error: (error, _) => TextButton(
-            onPressed: () => ref.invalidate(partyInvitationsProvider),
-            child: const Text('Could not load party invites. Retry'),
-          ),
+          error: (error, _) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (context.mounted) {
+                partyToast(context, partyErrorMessage(error));
+              }
+            });
+            return const SizedBox.shrink();
+          },
           data: (items) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -159,9 +163,18 @@ class _PartyInvitationsListState extends ConsumerState<PartyInvitationsList> {
                   'Leave your current party before accepting another invitation.',
                 ),
               if (items.isNotEmpty && active.hasError)
-                TextButton(
-                  onPressed: () => retryPartySession(ref),
-                  child: const Text('Retry party connection'),
+                Builder(
+                  builder: (context) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (context.mounted) {
+                        partyToast(
+                          context,
+                          partyErrorMessage(active.error),
+                        );
+                      }
+                    });
+                    return const SizedBox.shrink();
+                  },
                 ),
               for (final invite in items)
                 SDeckInboxPeopleTile(

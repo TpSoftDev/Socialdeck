@@ -1,4 +1,4 @@
-import { initializeApp } from 'firebase-admin/app';
+import { initializeApp, getApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { defineSecret, defineString } from 'firebase-functions/params';
@@ -49,13 +49,31 @@ export const submitPromptFeedback = onCall(options, request => safe(() => servic
 
 // IA: New gameplay endpoints are local-emulator-only until integration is approved for deployment.
 // No public cloud endpoint is enabled by this source change.
+// The iPhone app is locked to socialdeck-dev by GoogleService-Info.plist.
+// The emulator process is demo-socialdeck-gameplay, so the default database
+// is a different copy of the party. Gameplay writes go to the phone's project.
+function gameplayFirestore() {
+  const name = 'gameplay-phone';
+  let app;
+  try { app = getApp(name); } catch { app = initializeApp({ projectId: 'socialdeck-dev' }, name); }
+  return getFirestore(app);
+}
 async function localGameAction(request,method){
  if(!emulator||process.env.GCLOUD_PROJECT!=='demo-socialdeck-gameplay')throw new HttpsError('failed-precondition','Gameplay integration is currently enabled only for local testing.');
  const {GameStartService}=await import('./game-start.mjs');
  const data=request.data;
  if(!data||Object.keys(data).some(k=>k!=='partyId'))throw new HttpsError('invalid-argument','Only partyId is accepted.');
- return safe(()=>new GameStartService(getFirestore())[method](uidOf(request),data.partyId));
+ return safe(()=>new GameStartService(gameplayFirestore())[method](uidOf(request),data.partyId));
 }
 export const startPromptdGame=onCall(options,request=>localGameAction(request,'start'));
 export const getPromptdGamePreparation=onCall(options,request=>localGameAction(request,'status'));
 export const retryPromptdGamePreparation=onCall(options,request=>localGameAction(request,'retry'));
+export const closePromptdPick=onCall(options,request=>{
+ if(!emulator||process.env.GCLOUD_PROJECT!=='demo-socialdeck-gameplay')throw new HttpsError('failed-precondition','Gameplay integration is currently enabled only for local testing.');
+ const data=request.data;
+ if(!data||Object.keys(data).some(k=>k!=='gameId'))throw new HttpsError('invalid-argument','Only gameId is accepted.');
+ return safe(async()=>{
+  const {GameStartService}=await import('./game-start.mjs');
+  return new GameStartService(gameplayFirestore()).closePick(uidOf(request),data.gameId);
+ });
+});

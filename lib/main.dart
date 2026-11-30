@@ -30,10 +30,12 @@ void main() async {
   );
   if (LocalGameplay.enabled) {
     await FirebaseAuth.instance.useAuthEmulator(LocalGameplay.host, 9299);
-    FirebaseFirestore.instance.useFirestoreEmulator(LocalGameplay.host, 8280);
+    // Settings must be applied before the emulator host. Assigning them
+    // afterward drops the emulator and the profile read hits production.
     FirebaseFirestore.instance.settings = const Settings(
       persistenceEnabled: false,
     );
+    FirebaseFirestore.instance.useFirestoreEmulator(LocalGameplay.host, 8280);
     await FirebaseStorage.instance.useStorageEmulator(LocalGameplay.host, 9199);
     if (LocalGameplay.testLogin) {
       // IA: Seeded emulator account only; this block cannot run in a normal/release build.

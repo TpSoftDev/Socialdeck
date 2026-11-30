@@ -1,6 +1,7 @@
 // IA: Server-authoritative local Start integration; clients never supply profiles/rosters/prompts.
 import {randomUUID} from 'node:crypto';
 import {buildGameplayJob} from './gameplay.mjs';
+import {matchRounds} from './matchups.mjs';
 import {fail} from './errors.mjs';
 const partyKey=id=>`parties/${id}`;
 const runtimeKey=id=>`${partyKey(id)}/promptdRuntime/current`;
@@ -18,16 +19,32 @@ export class GameStartService {
    if(p.phase==='playing'&&runtime)return {gameId:runtime.gameId};
    if(p.phase!=='lobby'||p.game?.id!=='promptd')fail('failed-precondition','This party is not ready to start.');
    const ids=p.memberIds;
-   if(![4,6,8].includes(ids.length))fail('failed-precondition','AI gameplay currently needs 4, 6 or 8 players.');
+   if(ids.length<4||ids.length>8)fail('failed-precondition','A game has 4 to 8 players.');
    if(new Set(ids).size!==ids.length||!ids.every(id=>p.members[id]?.ready&&p.members[id].cardCount===7&&p.members[id].selectionRevision===p.revision))fail('failed-precondition','Every player must pick seven cards and be ready.');
    if(!setup||setup.revision!==p.revision||!setup.sessionId)fail('failed-precondition','Save the approved AI setup before starting.');
    const sessionDoc=await tx.get(this.db.doc(`promptdSessions/${setup.sessionId}`));
    const record=sessionDoc.data(),session=record?.value;
    if(!session||record.expiresAt.toMillis()<=this.clock()||session.owner!==setup.savedBy||session.prompts.length!==5||!session.prompts.every(p=>session.feedback.some(f=>f.promptId===p.id&&f.accepted)))fail('failed-precondition','The approved AI session has expired or is incomplete. Ask the host to save AI setup again.');
    if(session.profile.safeMode!==p.game.safeMode||setup.settings.rounds!==p.game.rounds)fail('failed-precondition','AI settings changed. Save setup again.');
-   const job=buildGameplayJob({gameId,playerIds:ids,rounds:p.game.rounds,session},this.clock());
-   tx.create(this.db.doc(`promptdGameplay/${gameId}`),{value:job,expiresAt:new Date(this.clock()+86400000)});
-   tx.create(this.db.doc(`promptdRuntimeJobs/${gameId}`),{partyId,status:'queued',createdAt:this.clock()});
+   // The prompt job still rejects a throuple. The match records do not.
+   if([4,6,8].includes(ids.length)){
+    const job=buildGameplayJob({gameId,playerIds:ids,rounds:p.game.rounds,session},this.clock());
+    tx.create(this.db.doc(`promptdGameplay/${gameId}`),{value:job,expiresAt:new Date(this.clock()+86400000)});
+    tx.create(this.db.doc(`promptdRuntimeJobs/${gameId}`),{partyId,status:'queued',createdAt:this.clock()});
+   }
+   const schedule=matchRounds(ids,p.game.rounds);
+   tx.create(this.db.doc(`promptdGames/${gameId}`),{
+    partyId,playerIds:ids,roundAmount:p.game.rounds,currentRound:1,phase:'picking',
+    // 10s for Intro + Round Intro animations, plus a full 20s to pick a card.
+    pickEndsAt:new Date(this.clock()+30000),scores:Object.fromEntries(ids.map(id=>[id,0])),
+   });
+   schedule.forEach((matches,roundIndex)=>{
+    matches.forEach((players,matchIndex)=>{
+     tx.create(this.db.doc(`promptdGames/${gameId}/matches/r${roundIndex+1}m${matchIndex+1}`),{
+      round:roundIndex+1,players,promptId:'',picks:Object.fromEntries(players.map(id=>[id,''])),
+     });
+    });
+   });
    tx.set(rRef,{gameId,startedAt:this.clock(),currentRound:1});
    tx.update(pRef,{phase:'playing',updatedAt:new Date(this.clock())});
    return {gameId};
@@ -65,6 +82,27 @@ export class GameStartService {
    if(record?.value.status!=='failed')fail('failed-precondition','Preparation does not need a retry.');
    record.value.status='preparing';record.value.failureCount=0;delete record.value.lastError;
    tx.set(ref,record);tx.update(this.db.doc(`promptdRuntimeJobs/${r.gameId}`),{status:'queued'});return {gameId:r.gameId};
+  });
+ }
+ async closePick(uid,gameId){
+  if(!uid)fail('unauthenticated','Sign in.');
+  if(typeof gameId!=='string'||!gameId.trim())fail('invalid-argument','Invalid game id.');
+  return this.db.runTransaction(async tx=>{
+   const gameRef=this.db.doc(`promptdGames/${gameId}`);
+   const gameDoc=await tx.get(gameRef);
+   const game=gameDoc.data();
+   if(!game||!Array.isArray(game.playerIds)||!game.playerIds.includes(uid))fail('permission-denied','You are not in this game.');
+   if(game.phase!=='picking')return {phase:game.phase};
+   const matchesSnap=await tx.get(gameRef.collection('matches').where('round','==',game.currentRound));
+   const allFilled=matchesSnap.docs.length>0&&matchesSnap.docs.every(doc=>{
+    const match=doc.data(),picks=match.picks||{};
+    return Array.isArray(match.players)&&match.players.every(id=>typeof picks[id]==='string'&&picks[id].length>0);
+   });
+   const endsMs=typeof game.pickEndsAt?.toMillis==='function'?game.pickEndsAt.toMillis():new Date(game.pickEndsAt).getTime();
+   const expired=Number.isFinite(endsMs)&&this.clock()>=endsMs;
+   if(!allFilled&&!expired)return {phase:'picking'};
+   tx.update(gameRef,{phase:'voting'});
+   return {phase:'voting'};
   });
  }
 }

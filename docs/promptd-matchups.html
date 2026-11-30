@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Socialdeck — Matchups and the round</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f2;color:#183445;font:17px/1.65 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:36px 22px}
+h1{font-size:36px;line-height:1.2;margin:10px 0}
+h2{font-size:24px;line-height:1.3}
+h3{font-size:19px}
+section{background:#fff;border:1px solid #dbe3df;border-radius:18px;padding:24px;margin:22px 0}
+.label{color:#367365;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:1px}
+.formula{background:#eaf5f0;padding:16px;border-radius:10px;font-weight:650}
+.notice{padding:16px 20px;background:#fff4dc;border-left:4px solid #d29524;border-radius:8px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:normal}
+td,th{text-align:left;padding:12px;border-bottom:1px solid #e1e7e4}
+th{background:#f0f5f2}
+small,.muted{color:#526870}
+.examples,.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.example,.card{padding:18px;background:#faf9f4;border-radius:12px}
+.card b{display:block;margin-bottom:4px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.flow .card{flex:1 1 140px;margin:0}
+.arrow{align-self:center;color:#367365;font-weight:800}
+.seat{display:inline-flex;min-width:74px;justify-content:center;padding:8px 10px;border-radius:10px;background:#183445;color:#fff;font-weight:700}
+.pairrow{display:flex;gap:10px;align-items:center;justify-content:center;margin:8px 0;flex-wrap:wrap}
+.vs{font-weight:800;color:#367365}
+.board{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:8px 0}
+.col{display:flex;flex-direction:column;align-items:center;gap:6px}
+.line{width:2px;height:28px;background:#367365}
+.phone{border:2px solid #183445;border-radius:22px;padding:14px 14px 16px;background:#fff}
+.phone .bar{height:8px;border-radius:6px;background:#07846c;margin:8px 0}
+.mini{display:flex;gap:6px;flex-wrap:wrap}
+.mini span{width:36px;height:48px;border-radius:6px;background:#e7eeea;border:1px solid #c5d4ce}
+.mini span.on{background:#183445}
+.tree{background:#f7faf8;border-radius:12px;padding:14px 16px;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap}
+.clocks{display:flex;gap:12px;flex-wrap:wrap}
+.clock{flex:1;min-width:140px;text-align:center;background:#eaf5f0;border-radius:12px;padding:14px}
+.clock strong{font-size:32px;display:block;line-height:1.1}
+.stack{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.rowcard{display:flex;justify-content:space-between;align-items:center;gap:12px;border-radius:10px;padding:12px 14px;color:#fff;font-weight:700}
+.rowcard span{font-weight:650}
+.c1{background:#0e4c68}
+.c2{background:#8a6a12}
+.c3{background:#8a4b22}
+.you{background:#183445}
+li{margin:8px 0}
+footer{font-size:14px;color:#526870}
+@media(max-width:700px){
+  .examples,.two,.three,.board{grid-template-columns:1fr}
+  main{padding:20px 12px}
+  section{padding:18px}
+  h1{font-size:29px}
+  td,th{padding:9px;font-size:15px}
+}
+@media print{
+  body{background:white}
+  main{padding:0}
+  section{break-inside:avoid}
+  .c1,.c2,.c3,.you,.seat{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+</style></head>
+<body><main>
+<div class="label">Prompt’d · Team explanation · For review</div>
+<h1>How matchups and a round work</h1>
+<p>Everyone plays. Rooms of 4, 6, and 8 are all pairs. Rooms of 5 and 7 add one match of three, called a throuple. One shared clock. Then the room votes. This page is the gameplay side. Prompts write the words. Scoring writes the points.</p>
+<p class="notice"><b>Review this before any build.</b> The throuple and the Double Kill come from the Figma file. The point numbers on that screen are not in the scoring rules yet.</p>
+
+<section>
+<h2>The whole round on one page</h2>
+<p>Read this left to right. Everything else on this page is one of these boxes, opened up.</p>
+<div class="flow">
+  <div class="card"><b>1. Lobby</b>4 to 8 people are ready. Each person already has 7 photos uploaded.</div>
+  <div class="arrow">→</div>
+  <div class="card"><b>2. Matches</b>The server freezes the seats. Pairs, plus one throuple when the room has 5 or 7.</div>
+  <div class="arrow">→</div>
+  <div class="card"><b>3. Prompt</b>One prompt id on each match. Everyone in that match reads the same words.</div>
+  <div class="arrow">→</div>
+  <div class="card"><b>4. Pick</b>Every match places a card at the same time. One shared 20-second clock.</div>
+  <div class="arrow">→</div>
+  <div class="card"><b>5. Vote</b>A pair shows 2 cards. A throuple shows 3. The people in the match do not vote on it.</div>
+  <div class="arrow">→</div>
+  <div class="card"><b>6. Score</b>Points are saved once. A win over both other cards is a Double Kill.</div>
+</div>
+</section>
+
+<section>
+<h2>1. Why the room starts at 4</h2>
+<p>A game is <b>4 to 8 players</b> and <b>1 to 5 rounds</b>. The host picks the rounds in the lobby. A whole game of 2 or 3 people cannot work, because nobody is left outside the match to vote. A throuple only exists beside at least one pair.</p>
+<div class="three">
+  <div class="example"><h3>2 people</h3><div class="pairrow"><span class="seat">Amy</span><span class="vs">vs</span><span class="seat">Ben</span></div><p>One match, every round. Nobody is outside it, so nobody can vote.</p></div>
+  <div class="example"><h3>3 people</h3><div class="pairrow"><span class="seat">Amy</span><span class="seat">Ben</span><span class="seat">Cal</span></div><p>The whole room is one throuple. There is still nobody left to vote.</p></div>
+  <div class="example"><h3>4 people</h3><div class="pairrow"><span class="seat">Amy</span><span class="vs">vs</span><span class="seat">Dana</span></div><div class="pairrow"><span class="seat">Ben</span><span class="vs">vs</span><span class="seat">Cal</span></div><p>Two matches at once. The other pair can vote. This is the smallest room.</p></div>
+</div>
+<div class="scroll"><table><thead><tr><th>Players</th><th>Matches</th><th>Shape</th><th>Votes on a pair</th><th>Votes on the throuple</th></tr></thead><tbody>
+<tr><td>4</td><td>2</td><td>2 pairs</td><td>2</td><td>—</td></tr>
+<tr><td>5</td><td>2</td><td>1 pair + 1 throuple</td><td>3</td><td>2</td></tr>
+<tr><td>6</td><td>3</td><td>3 pairs</td><td>4</td><td>—</td></tr>
+<tr><td>7</td><td>3</td><td>2 pairs + 1 throuple</td><td>5</td><td>4</td></tr>
+<tr><td>8</td><td>4</td><td>4 pairs</td><td>6</td><td>—</td></tr>
+</tbody></table></div>
+<p class="muted">The people in a match cannot vote on it. Everyone else in the room can. Six voters is the top of the pair scoring table, from a room of 8.</p>
+</section>
+
+<section>
+<h2>2. Three jobs, one round</h2>
+<div class="three">
+  <div class="card"><b>Gameplay</b>The matches, including the throuple. The shared end time. The photo each person places. The moment the round is ready to vote.</div>
+  <div class="card"><b>Prompts</b>The words. One prompt id on each match. A throuple is still one prompt. All three people read it.</div>
+  <div class="card"><b>Scoring</b>The votes. Pair points are already written. Double Kill points are on the Figma screen and still need a written rule.</div>
+</div>
+<p class="formula">Gameplay writes the player ids, two or three. Prompts fill in one prompt id. Each phone fills in its own photo. Scoring reads the vote counts after voting.</p>
+</section>
+
+<section>
+<h2>3. How a pair is chosen</h2>
+<p>Start freezes the seat order. That list stays for the whole game. The phones do not pick an opponent. The server uses the <b>circle method</b>. One person stays seated. Everyone else steps one place. Pairs are drawn straight across.</p>
+<div class="two">
+  <div class="example">
+    <h3>Round 1, eight people</h3>
+    <div class="board">
+      <div class="col"><span class="seat">1</span><span class="line"></span><span class="seat">8</span></div>
+      <div class="col"><span class="seat">2</span><span class="line"></span><span class="seat">7</span></div>
+      <div class="col"><span class="seat">3</span><span class="line"></span><span class="seat">6</span></div>
+      <div class="col"><span class="seat">4</span><span class="line"></span><span class="seat">5</span></div>
+    </div>
+    <p>1–8, 2–7, 3–6, 4–5</p>
+  </div>
+  <div class="example">
+    <h3>Round 2</h3>
+    <div class="board">
+      <div class="col"><span class="seat">1</span><span class="line"></span><span class="seat">7</span></div>
+      <div class="col"><span class="seat">8</span><span class="line"></span><span class="seat">6</span></div>
+      <div class="col"><span class="seat">2</span><span class="line"></span><span class="seat">5</span></div>
+      <div class="col"><span class="seat">3</span><span class="line"></span><span class="seat">4</span></div>
+    </div>
+    <p>1 stayed. Everyone else stepped. All four pairs are new.</p>
+  </div>
+</div>
+<h3>The same eight people, all five rounds</h3>
+<div class="scroll"><table><thead><tr><th>Round</th><th>Matches</th><th>Has anyone repeated?</th></tr></thead><tbody>
+<tr><td>1</td><td>1–8, 2–7, 3–6, 4–5</td><td>No</td></tr>
+<tr><td>2</td><td>1–7, 8–6, 2–5, 3–4</td><td>No</td></tr>
+<tr><td>3</td><td>1–6, 7–5, 8–4, 2–3</td><td>No</td></tr>
+<tr><td>4</td><td>1–5, 6–4, 7–3, 8–2</td><td>No</td></tr>
+<tr><td>5</td><td>1–4, 5–3, 6–2, 7–8</td><td>No</td></tr>
+</tbody></table></div>
+<p>A room of 6 can also go five rounds with no repeat. A room of 4 only has three possible opponents, so rounds 4 and 5 are rematches of rounds 1 and 2. Seat 1 is Amy and seat 8 is Hugo, so round 1 is <b>Amy–Hugo, Ben–Gia, Cal–Fay, Dana–Eli</b>.</p>
+</section>
+
+<section>
+<h2>4. The throuple, for 5 and 7 players</h2>
+<p>Figma names this <b>Round 1/2 - Throuple Set (Odd Number Parties)</b>. The game map calls the vote step <b>Reveal/Vote Sets (x Number of Pairs/Throuple)</b>. Nobody sits out. The circle still runs. The leftover person joins one pair, and that match becomes three people on one prompt.</p>
+<div class="two">
+  <div class="example">
+    <h3>5 players, round 1</h3>
+    <div class="pairrow"><span class="seat">1</span><span class="vs">vs</span><span class="seat">5</span></div>
+    <div class="pairrow"><span class="seat">2</span><span class="vs">+</span><span class="seat">3</span><span class="vs">+</span><span class="seat">4</span></div>
+    <p>One pair and one throuple. Both matches pick at the same time.</p>
+  </div>
+  <div class="example">
+    <h3>7 players, round 1</h3>
+    <div class="pairrow"><span class="seat">1</span><span class="vs">vs</span><span class="seat">7</span></div>
+    <div class="pairrow"><span class="seat">2</span><span class="vs">vs</span><span class="seat">6</span></div>
+    <div class="pairrow"><span class="seat">3</span><span class="vs">+</span><span class="seat">4</span><span class="vs">+</span><span class="seat">5</span></div>
+    <p>Two pairs and one throuple.</p>
+  </div>
+</div>
+<p>With 5 people, a repeat is forced on round 2, because three people have already all played each other. With 7 people, the repeats can wait until round 5. The server joins the leftover person to the pair that reuses the oldest meetings.</p>
+<p class="formula">4, 6, 8 → pairs only.<br>5 → 1 pair + 1 throuple. &nbsp; 7 → 2 pairs + 1 throuple.</p>
+</section>
+
+<section>
+<h2>5. What a throuple looks like on the phone</h2>
+<p>This is the Figma row <b>Voting - Player Voted for Double Kill</b>. The prompt is the same for all three. The cards are revealed one at a time, then stacked for the vote. The vote clock on that screen reads 15.</p>
+<div class="two">
+  <div class="phone">
+    <div class="label">Voting · three cards</div>
+    <b>Absolutely no thoughts here...</b>
+    <div class="muted">15 seconds</div>
+    <div class="stack">
+      <div class="rowcard c1"><span>#1</span><span>tap to vote</span></div>
+      <div class="rowcard c2"><span>#2</span><span>tap to vote</span></div>
+      <div class="rowcard c3"><span>#3</span><span>tap to vote</span></div>
+    </div>
+  </div>
+  <div class="phone">
+    <div class="label">Results · Double Kill</div>
+    <b>One card beat the other two</b>
+    <div class="stack">
+      <div class="rowcard c1"><span>Double Kill!</span><span>+145</span></div>
+      <div class="rowcard c2"><span>Player</span><span>+20</span></div>
+      <div class="rowcard c3"><span>Player</span><span>+20</span></div>
+      <div class="rowcard you"><span>You, the voter</span><span>+20</span></div>
+    </div>
+  </div>
+</div>
+<p class="notice"><b>These point numbers are copied from the Figma screen.</b> The scoring page still scores a match of two: 1 vote is 10, 2 votes are 30, then 60, 100, 150, 210, and the loser loses 10 points per vote behind. +145 and the flat +20 are not in that table. Review the numbers with scoring before they are treated as the rule.</p>
+</section>
+
+<section>
+<h2>6. One clock, every phone</h2>
+<p>The server owns the pick deadline. When the round opens it writes <b>pickEndsAt</b>. A phone that opens late does not start a fresh 20 seconds. It shows the time left until that same moment. A throuple and the pairs share this clock. They all place a card together.</p>
+<div class="clocks">
+  <div class="clock"><span class="muted">Amy’s phone</span><strong>18</strong>in a pair</div>
+  <div class="clock"><span class="muted">Ben’s phone</span><strong>18</strong>in the throuple</div>
+  <div class="clock"><span class="muted">Cal’s phone</span><strong>18</strong>same throuple, opened late</div>
+</div>
+<p class="formula">Seconds left = pickEndsAt − the server’s time</p>
+<p>Picking closes when every slot has a photo, or when <b>pickEndsAt</b> arrives. A phone whose own countdown hits zero early waits for the server. When the server closes the round, every phone moves together.</p>
+</section>
+
+<section>
+<h2>7. What each phone is allowed to see</h2>
+<p>Amy is in a pair. Ben is in the throuple. They pick at the same time. They do not see each other’s prompt or photo.</p>
+<div class="two">
+  <div class="phone">
+    <div class="label">Amy · pair m1</div>
+    <b>You are up against Hugo</b>
+    <div>Prompt P01</div>
+    <div class="bar"></div>
+    <div class="muted">18 seconds</div>
+    <div class="mini" aria-hidden="true"><span class="on"></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div>Her 7 photos. She places one.</div>
+    <div class="muted">Hugo’s choice stays hidden until the vote.</div>
+  </div>
+  <div class="phone">
+    <div class="label">Ben · throuple m2</div>
+    <b>You are up against Cal and Dana</b>
+    <div>Prompt P02, same words Cal and Dana see</div>
+    <div class="bar"></div>
+    <div class="muted">18 seconds</div>
+    <div class="mini" aria-hidden="true"><span></span><span class="on"></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div>His 7 photos. He places one.</div>
+    <div class="muted">Cal’s card and Dana’s card stay hidden until the three are revealed.</div>
+  </div>
+</div>
+<div class="scroll" style="margin-top:16px"><table><thead><tr><th>Document the phone listens to</th><th>What it shows</th></tr></thead><tbody>
+<tr><td>The game</td><td>Which round, when picking ends, and whether the room is picking or voting</td></tr>
+<tr><td>That person’s match</td><td>The other one or two people, and the one prompt</td></tr>
+<tr><td>That person’s hand</td><td>Their own 7 photos</td></tr>
+<tr><td>That person’s slot</td><td>The photo they just placed</td></tr>
+</tbody></table></div>
+<p>Someone who finishes early waits until the shared round closes. They do not start voting alone. A phone that reconnects reads the game again and joins the moment the room is already in.</p>
+</section>
+
+<section>
+<h2>8. Where a placed photo goes</h2>
+<div class="flow">
+  <div class="card"><b>Already saved</b>Seven photos were uploaded in the lobby. They live on that player’s private hand.</div>
+  <div class="arrow">→</div>
+  <div class="card"><b>One slot each</b>The phone copies one link into its own slot. A throuple has three slots. Nobody writes another person’s slot.</div>
+  <div class="arrow">→</div>
+  <div class="card"><b>Revealed later</b>Voting reads the links from the match. The private hand stays private.</div>
+</div>
+<pre class="tree">matches / m1                         a pair
+  players: [Amy, Hugo]
+  promptId: P01
+  picks
+    Amy:  https://…/card.jpg
+    Hugo: empty
+
+matches / m2                         a throuple, rooms of 5 and 7
+  players: [Ben, Cal, Dana]
+  promptId: P02
+  picks
+    Ben:  https://…/card.jpg
+    Cal:  empty
+    Dana: empty</pre>
+</section>
+
+<section>
+<h2>9. The database before, and the database after</h2>
+<p>The live database today stops at the lobby. The party stays the lobby. The game gets its own id, and the party stores that id. A second game in the same room gets a new id. Unused prompts can stay on the party.</p>
+<div class="two">
+  <div>
+    <h3>Today</h3>
+    <pre class="tree">parties / 482915
+  phase: lobby
+  members, ready, rounds
+  hands / Amy          7 private photos
+  aiSetup / current    5 preview prompts
+
+No game document.
+No matches.
+No scores.</pre>
+  </div>
+  <div>
+    <h3>After Start</h3>
+    <pre class="tree">parties / 482915
+  phase: playing
+  promptdRuntime / current
+    gameId: game-7f3a
+
+promptdGames / game-7f3a
+  partyId: 482915
+  playerIds: frozen seat order
+  roundAmount: 3
+  currentRound: 1
+  phase: picking
+  pickEndsAt
+  scores: everyone at 0
+  matches / m1        2 players
+  matches / m2        2 players, or 3
+  roundResults / 1    empty until scoring</pre>
+  </div>
+</div>
+<p class="muted">roundAmount is the host’s choice, from 1 to 5. A room of 4, 6, or 8 has only matches of 2. A room of 5 or 7 has one match of 3.</p>
+</section>
+
+<section>
+<h2>10. From Start to the next round</h2>
+<div class="scroll"><table><thead><tr><th>Step</th><th>What the room is doing</th><th>Who writes</th></tr></thead><tbody>
+<tr><td>1</td><td>Host presses Start. Every person has 7 cards and is ready. The seat list freezes.</td><td>Gameplay</td></tr>
+<tr><td>2</td><td>This round’s matches are written. Five or seven players include one throuple.</td><td>Gameplay</td></tr>
+<tr><td>3</td><td>One unused prompt id goes on each match. A throuple gets one prompt, not three. Later rounds stay hidden.</td><td>Prompts</td></tr>
+<tr><td>4</td><td>pickEndsAt is set. Every match picks during that same window.</td><td>Each phone writes only its slot</td></tr>
+<tr><td>5</td><td>Voting walks the matches in order. A pair reveals 2 cards. A throuple reveals 3, one at a time, then the vote.</td><td>Voting</td></tr>
+<tr><td>6</td><td>Points are saved once. Asking again does not award the round twice.</td><td>Scoring</td></tr>
+</tbody></table></div>
+<p>The next round starts again at step 2. The circle steps one seat. After the last round, gameplay is done. A new game starts at zero points, zero votes, and zero wins.</p>
+</section>
+
+<section>
+<h2>11. What scoring is given</h2>
+<p>Gameplay does not calculate points. It hands over the match. Voting fills in one count per card.</p>
+<div class="examples">
+  <div class="example"><h3>A pair, already written</h3><p>Amy 4, Hugo 2. Amy’s 4 votes are worth 100. Hugo’s 2 votes are worth 30, then he loses 20 for finishing two behind, so he gains 10. A 3–3 tie gives both 60 and neither a win. Totals never go below zero.</p></div>
+  <div class="example"><h3>A throuple, on the Figma screen</h3><p>One winner, two others. The screen says Double Kill, +145, +20, and +20. The voter who picked the winner is shown +20. This shape is three player ids and three vote counts. The tested scoring function still expects two.</p></div>
+</div>
+<p class="muted">Places stay most points, then most votes across the game, then most match wins. An exact tie shares the place. A Double Kill is one match win for the person who beat both others.</p>
+</section>
+
+<section>
+<h2>Where this stands</h2>
+<div class="scroll"><table><thead><tr><th>Part</th><th>Status</th></tr></thead><tbody>
+<tr><td>Lobby, ready check, and the 7 uploaded photos</td><td><b>Already stored</b></td></tr>
+<tr><td>Five preview prompts on the party</td><td><b>Already stored. They are not the round prompts.</b></td></tr>
+<tr><td>Pairs, the throuple, the shared clock, match documents</td><td><b>This plan. Not in the live database yet. No build until this page is reviewed.</b></td></tr>
+<tr><td>One fresh prompt per match, including a throuple</td><td><b>Prompt plan. A throuple does not need an extra prompt.</b></td></tr>
+<tr><td>Pair points from finalized votes</td><td><b>Scoring is implemented and tested locally.</b></td></tr>
+<tr><td>Double Kill points, +145 / +20 / voter +20</td><td><b>Drawn in Figma. Not in the scoring rules yet. Confirm before build.</b></td></tr>
+</tbody></table></div>
+</section>
+<footer>Socialdeck · Gameplay matchups and the round · Updated November 25, 2026<br>Review copy. The throuple follows Figma. This is not a deployment guide, and nothing here is built yet.</footer>
+</main></body></html>

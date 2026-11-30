@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Socialdeck — Matchup implementation plan</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f2;color:#183445;font:17px/1.65 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:36px 22px}
+h1{font-size:36px;line-height:1.2;margin:10px 0}
+h2{font-size:24px;line-height:1.3}
+h3{font-size:19px}
+section{background:#fff;border:1px solid #dbe3df;border-radius:18px;padding:24px;margin:22px 0}
+.label{color:#367365;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:1px}
+.formula{background:#eaf5f0;padding:16px;border-radius:10px;font-weight:650}
+.notice{padding:16px 20px;background:#fff4dc;border-left:4px solid #d29524;border-radius:8px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:normal}
+td,th{text-align:left;padding:12px;border-bottom:1px solid #e1e7e4;vertical-align:top}
+th{background:#f0f5f2}
+.muted{color:#526870}
+.two,.three{display:grid;gap:12px}
+.two{grid-template-columns:1fr 1fr}
+.three{grid-template-columns:1fr 1fr 1fr}
+.card{padding:18px;background:#faf9f4;border-radius:12px}
+.card b{display:block;margin-bottom:4px}
+.step{display:grid;grid-template-columns:42px 1fr;gap:14px;margin:16px 0}
+.num{width:38px;height:38px;border-radius:50%;background:#163545;color:#fff;display:grid;place-items:center;font-weight:700}
+.step p{margin:0}
+pre{margin:0;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;background:#f7faf8;border-radius:12px;padding:14px 16px}
+li{margin:8px 0}
+footer{font-size:14px;color:#526870}
+@media(max-width:700px){
+  .two,.three{grid-template-columns:1fr}
+  main{padding:20px 12px}
+  section{padding:18px}
+  h1{font-size:29px}
+  td,th{padding:9px;font-size:15px}
+}
+@media print{
+  body{background:#fff}
+  main{padding:0}
+  section{break-inside:avoid}
+}
+</style></head>
+<body><main>
+<div class="label">Prompt’d · Implementation plan · For final review</div>
+<h1>How we will build the matchups</h1>
+<p>This is the build plan. The player-facing picture stays in the matchups page. Nothing is coded until you approve this page.</p>
+<p class="notice"><b>One section at a time.</b> Each section is tested before the next one starts. Each file is explained in chat, shown once, and written into the project only after you approve that file.</p>
+
+<section>
+<h2>1. The way every file is written</h2>
+<p>Comments, headers, and formatting follow the existing coding style guide. Comments say why the code is there. They do not repeat the line. New code uses the folders the app already has.</p>
+<div class="three">
+  <div class="card"><b>Domain</b>The match shape and the circle rules. No screens. No database.</div>
+  <div class="card"><b>Data</b>Reading and writing Firestore. No widgets.</div>
+  <div class="card"><b>Presentation</b>Pages that watch state and call the screens Phoung already built.</div>
+</div>
+<div class="step"><span class="num">1</span><p><b>Explain the step.</b> Which section it belongs to, what the file is for, and which existing widget it calls.</p></div>
+<div class="step"><span class="num">2</span><p><b>Show one file in chat.</b> A message that dumps the whole section is not allowed.</p></div>
+<div class="step"><span class="num">3</span><p><b>Wait.</b> The file is not added until you say you understand it and approve it.</p></div>
+<div class="step"><span class="num">4</span><p><b>Test that step and stop.</b> The next file waits, even if it looks small.</p></div>
+</section>
+
+<section>
+<h2>2. What we will not do</h2>
+<ul>
+  <li>No new design-system component. If a screen needs one, we stop and you check Figma or ask the designer.</li>
+  <li>No new colors, fonts, or spacing. Use the theme and the spacing tokens.</li>
+  <li>No prompt writing. Ibrahim fills the prompt id. The screen only shows the text it is given.</li>
+  <li>No score math in this build, and no edits to the scoring module. Three-person points stay tentative until the ten sections are done.</li>
+  <li>No replacing the party lobby. That lobby is the real ready screen.</li>
+  <li>No real lobby path until section 8. The first six sections stay in Prompt’d Dev.</li>
+  <li>No fourth phone required. Fixtures first, then a seeded emulator room.</li>
+  <li>A phone writes only its own photo slot. The game lives in its own document. The party only stores the id.</li>
+</ul>
+</section>
+
+<section>
+<h2>3. The game we are building</h2>
+<p>4 to 8 players. 1 to 5 rounds. Everyone plays. Rooms of 4, 6, and 8 are pairs. Rooms of 5 and 7 add one throuple. A throuple is three people, one prompt, three cards.</p>
+<div class="scroll"><table><thead><tr><th>Players</th><th>Matches</th><th>Shape</th></tr></thead><tbody>
+<tr><td>4</td><td>2</td><td>2 pairs</td></tr>
+<tr><td>5</td><td>2</td><td>1 pair + 1 throuple</td></tr>
+<tr><td>6</td><td>3</td><td>3 pairs</td></tr>
+<tr><td>7</td><td>3</td><td>2 pairs + 1 throuple</td></tr>
+<tr><td>8</td><td>4</td><td>4 pairs</td></tr>
+</tbody></table></div>
+<p>Pairs come from the circle method. One seat stays, the others step, and matches are drawn across. Eight players can go five rounds without a repeat. Six players play everyone once. Four players must rematch on rounds 4 and 5, because each person only has three possible opponents.</p>
+<p>The leftover person in a room of 5 or 7 joins the pair that reuses the oldest meetings. That match becomes the throuple. With five players, someone meets again on round 2. With seven, repeats can wait until round 5.</p>
+<p class="formula">Pick clock: one server time, pickEndsAt. Phones draw the seconds left.<br>Vote clock: the 15 seconds already on the vote screen. This work does not change it.</p>
+</section>
+
+<section>
+<h2>4. Who owns which part</h2>
+<div class="scroll"><table><thead><tr><th>Work</th><th>Owner</th></tr></thead><tbody>
+<tr><td>Matches, the pick clock, each photo slot, closing the pick, handing the match list to voting</td><td><b>This build</b></td></tr>
+<tr><td>Prompt words and the prompt id</td><td><b>Ibrahim</b></td></tr>
+<tr><td>Vote totals, points, wins, places, Double Kill math</td><td><b>Scoring</b></td></tr>
+<tr><td>Pick and wait pictures</td><td><b>Phoung, already built</b></td></tr>
+<tr><td>Reveal, vote stack, and points pictures</td><td><b>Already built. We pass data in. We add a third reveal step only.</b></td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>5. Screens we wire, and widgets we call</h2>
+<p>We pass data into the screens below. We do not draw them again.</p>
+<div class="scroll"><table><thead><tr><th>Screen</th><th>Fed with</th></tr></thead><tbody>
+<tr><td>Round introduction</td><td>Round title and the opponent line. A throuple uses the existing name line, “Cal and Dana”, until Figma shows a second profile photo. If it does, we stop and ask.</td></tr>
+<tr><td>Selecting a card</td><td>The prompt, the opponent line, the clock text, and seven real card entries.</td></tr>
+<tr><td>Time’s up and put-back</td><td>The same selecting screen. Alert timer. Empty or filled slot.</td></tr>
+<tr><td>Waiting, Free and Plus</td><td>The opponent line, and the signal that the round has closed.</td></tr>
+<tr><td>Vote stack</td><td>Two submissions, or three. The stack already sizes itself.</td></tr>
+<tr><td>Reveal before the vote</td><td>The same list. Today it reveals two cards. Section 9 adds the third with the same card widget.</td></tr>
+<tr><td>Points</td><td>Opened after voting. This build does not fill the numbers.</td></tr>
+</tbody></table></div>
+<p>Widgets we call, and do not copy: the Prompt’d top bar, the speech bubble, the timer, the card-list sheet, the playing card, the vote target, the kill reveal, the point bars, the profile placeholder, the image placeholder, the existing buttons, and the toast. Fades and gaps come from the motion and spacing tokens.</p>
+</section>
+
+<section>
+<h2>6. What the app already has</h2>
+<ul>
+  <li>The lobby stores who is ready and the seven uploaded photos. A hand is private. The chosen link is copied onto the match so the room can see it later.</li>
+  <li>Start can call the prompt job and set the party to playing. It does not make matches, set the clock, or open a game screen.</li>
+  <li>Prompt’d Dev opens the pick and wait screens with the name tpsoftdev and placeholder cards.</li>
+  <li>The vote flow exists and is not opened by any button yet. It already knows the words “Double Kill!”.</li>
+  <li>The live database has parties and preview prompts. It has no game documents yet.</li>
+</ul>
+</section>
+
+<section>
+<h2>7. State and the database</h2>
+<p>One provider, beside the party providers, holds the round for the signed-in player: the game id, the clock, this player’s match, their seven photos, and later the ordered matches for voting. Pages watch it. Phoung’s widgets stay as they are. Until section 7 the provider is an in-memory fixture. Dev can choose a pair room or a throuple room.</p>
+<pre>parties/{room}
+  phase: playing
+  promptdRuntime/current → game id
+
+promptdGames/{game id}
+  party id, frozen seats, round count, current round
+  phase: picking, then voting
+  pickEndsAt
+  scores: zeros, for scoring to fill later
+  matches/{id}
+    players: 2 or 3
+    prompt id
+    picks: one link per player, or empty
+  roundResults/{round}   left empty</pre>
+<p>The server creates the game and the matches. A player can fill only their own pick, only while the round is open, only before the clock. They cannot create the game or edit anyone else’s slot.</p>
+</section>
+
+<section>
+<h2>8. The ten sections</h2>
+<p>Where it says “test”, that test has to pass before the next number starts.</p>
+<div class="scroll"><table><thead><tr><th></th><th>Build</th><th>Test before moving on</th></tr></thead><tbody>
+<tr><td><b>1</b></td><td>In-memory pair and throuple. A dev button shows names and slot counts.</td><td>Pair shows 2. Throuple shows 3. No network.</td></tr>
+<tr><td><b>2</b></td><td>Round introduction reads the fixture. The name tpsoftdev is gone from this path.</td><td>Rounds 1 and 2. One name, or two. Round 3 is left alone.</td></tr>
+<tr><td><b>3</b></td><td>Seven fixture photos in the existing card sheet. Clock counts down from a fixed end time. Place and put back touch only your slot.</td><td>Place, remove, place again. The other slots stay still.</td></tr>
+<tr><td><b>4</b></td><td>Time’s up uses the screen that already exists.</td><td>Expire with no card, and again after a card is placed.</td></tr>
+<tr><td><b>5</b></td><td>Waiting stays up until the fixture says the round is closed.</td><td>Finishing early does not open voting.</td></tr>
+<tr><td><b>6</b></td><td>One dev path: start, intro, pick, wait, payload. Other players are already filled in.</td><td>4 players → two pairs. 5 players → one pair and one throuple. Restart resets it.</td></tr>
+<tr><td><b>7</b></td><td>Server creates the documents. Rules enforce the slot. The provider can read them.</td><td>Emulator only. A bad write fails. The fixture path still works.</td></tr>
+<tr><td><b>8</b></td><td>Lobby Start opens intro, then the round, then pick, then waiting.</td><td>One phone, seeded room, no Prompt’d Dev. Then a room of 5.</td></tr>
+<tr><td><b>9</b></td><td>Closed round opens the existing vote flow. Reveal learns a third card with the same card widget.</td><td>Two cards for a pair. Three cards for a throuple. Points are not invented.</td></tr>
+<tr><td><b>10</b></td><td>Edge cases, one at a time: reopen mid-clock, drop the network, rooms 4 through 8, an empty slot.</td><td>Each one on the lobby path. Three-person points stay undecided.</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>9. Where each section is tested</h2>
+<div class="scroll"><table><thead><tr><th>Sections</th><th>Where</th><th>Who is playing</th></tr></thead><tbody>
+<tr><td>1–6</td><td>Prompt’d Dev, one phone</td><td>A fake room of 4, then 5</td></tr>
+<tr><td>7</td><td>Local emulator</td><td>Seeded 4, then seeded 5</td></tr>
+<tr><td>8–10</td><td>The real lobby, still on the emulator</td><td>Seeded 4 and 5, then 6, 7, and 8 for the shape check</td></tr>
+</tbody></table></div>
+<p class="muted">A widget test is added only for the clock math and the third reveal card. Looking at the screen is still required. This work does not write to the live socialdeck-dev database.</p>
+</section>
+
+<section>
+<h2>10. Tentative, decided at the end</h2>
+<p class="notice"><b>Three-person points.</b> Their scorer only accepts two people. A round of 5 or 7 has one match of three, so that whole round is not sent to their scorer during this build. Rooms of 4, 6, and 8 can use their scoring as written. We do our ten sections first. After that we choose: extend their scorer, or leave odd-room rounds unscored. The design numbers +145 and +20 are not calculated either way.</p>
+</section>
+
+<footer>Socialdeck · Matchup implementation plan · November 25, 2026<br>Review copy of the markdown plan. Approving this page is the gate before section 1. No feature code has been written.</footer>
+</main></body></html>

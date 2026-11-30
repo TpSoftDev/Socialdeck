@@ -40,15 +40,13 @@ class _PartyCardsPageState extends ConsumerState<PartyCardsPage> {
     deckName = null;
   });
 
-  Widget loadError(Object error, String label, VoidCallback retry) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(partyErrorMessage(error)),
-        TextButton(onPressed: retry, child: Text(label)),
-      ],
-    ),
-  );
+  Widget loadError(Object error) {
+    final message = partyErrorMessage(error);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) partyToast(context, message);
+    });
+    return const SizedBox.shrink();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -133,31 +131,27 @@ class _PartyCardsPageState extends ConsumerState<PartyCardsPage> {
             if (unavailable != null && !busy)
               Padding(padding: EdgeInsets.all(16), child: Text(unavailable)),
             if (partySnapshot.hasError)
-              TextButton(
-                onPressed:
-                    () => ref.invalidate(partyByIdProvider(widget.partyId)),
-                child: const Text('Retry party connection'),
+              Builder(
+                builder: (context) {
+                  final message = partyErrorMessage(partySnapshot.error);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (context.mounted) partyToast(context, message);
+                  });
+                  return const SizedBox.shrink();
+                },
               ),
             Expanded(
               child: allCards.when(
                 loading: () => const Center(child: CircularProgressIndicator()),
                 error:
-                    (e, _) => loadError(
-                      e,
-                      'Retry cards',
-                      () => ref.invalidate(partyAllCardsProvider),
-                    ),
+                    (e, _) => loadError(e),
                 data:
                     (_) => decks.when(
                       loading:
                           () =>
                               const Center(child: CircularProgressIndicator()),
                       error:
-                          (e, _) => loadError(
-                            e,
-                            'Retry decks',
-                            () => ref.invalidate(partyDecksProvider),
-                          ),
+                          (e, _) => loadError(e),
                       data: (items) {
                         if (cards.isEmpty) {
                           return const Center(

@@ -41,6 +41,8 @@ class SelectingCardPhaseView extends StatelessWidget {
     this.liftedScale = 1,
     this.liftedRotation = -1.37,
     this.showTimesUp = false,
+    this.cards,
+    this.onPlacedCardTap,
     this.onPause,
     this.onMore,
   });
@@ -81,6 +83,12 @@ class SelectingCardPhaseView extends StatelessWidget {
 
   /// Centers the clock and "Time's Up!" over a clear screen.
   final bool showTimesUp;
+
+  /// Seven cards from the match fixture. Null keeps the design placeholders.
+  final List<SDeckCardListEntry>? cards;
+
+  /// Tap on the card that has been placed. Put-back uses this.
+  final VoidCallback? onPlacedCardTap;
 
   final VoidCallback? onPause;
   final VoidCallback? onMore;
@@ -130,9 +138,11 @@ class SelectingCardPhaseView extends StatelessWidget {
                     visible: showChoice,
                     child: _ChooseCard(
                       prompt: prompt,
+                      imagePath: _liftedImagePath(),
                       showLiftedCard: showLiftedCard,
                       liftedScale: liftedScale,
                       liftedRotation: liftedRotation,
+                      onPlacedCardTap: onPlacedCardTap,
                     ),
                   ),
                   Positioned(
@@ -161,8 +171,17 @@ class SelectingCardPhaseView extends StatelessWidget {
     );
   }
 
+  String? _liftedImagePath() {
+    final List<SDeckCardListEntry> source =
+        cards ?? SDeckCardListSheet.designCards;
+    final int? held = selectedIndex;
+    if (held == null || held < 0 || held >= source.length) return null;
+    return source[held].imagePath;
+  }
+
   List<SDeckCardListEntry> _sheetCards() {
-    final List<SDeckCardListEntry> source = SDeckCardListSheet.designCards;
+    final List<SDeckCardListEntry> source =
+        cards ?? SDeckCardListSheet.designCards;
     final List<int> order = <int>[for (var i = 0; i < source.length; i++) i];
     final int? held = selectedIndex;
     final int? slot = placedIndex;
@@ -176,17 +195,18 @@ class SelectingCardPhaseView extends StatelessWidget {
       order.insert(slot, held);
     }
 
-    final List<SDeckCardListEntry> cards = [];
+    final List<SDeckCardListEntry> built = [];
     for (final int i in order) {
       if (showLiftedCard && i == held) continue;
       final SDeckCardListEntry entry = source[i];
-      cards.add(
+      built.add(
         SDeckCardListEntry(
           imagePath: entry.imagePath,
           rotationDegrees: entry.rotationDegrees,
           scale: entry.scale,
           panX: entry.panX,
           panY: entry.panY,
+          onTap: entry.onTap,
           state:
               !showLiftedCard && i == held
                   ? SDeckPlayingCardState.selected
@@ -194,7 +214,7 @@ class SelectingCardPhaseView extends StatelessWidget {
         ),
       );
     }
-    return cards;
+    return built;
   }
 }
 
@@ -252,15 +272,19 @@ class _PromptReveal extends StatelessWidget {
 class _ChooseCard extends StatelessWidget {
   const _ChooseCard({
     required this.prompt,
+    required this.imagePath,
     required this.showLiftedCard,
     required this.liftedScale,
     required this.liftedRotation,
+    required this.onPlacedCardTap,
   });
 
   final String prompt;
+  final String? imagePath;
   final bool showLiftedCard;
   final double liftedScale;
   final double liftedRotation;
+  final VoidCallback? onPlacedCardTap;
 
   @override
   Widget build(BuildContext context) {
@@ -287,9 +311,11 @@ class _ChooseCard extends StatelessWidget {
                     turns: liftedRotation / 360,
                     duration: SDeckMotionDuration.normal,
                     curve: SDeckMotionCurve.easeIn,
-                    child: const SDeckPlayingCard(
+                    child: SDeckPlayingCard(
                       size: SDeckPlayingCardSize.medium,
                       state: SDeckPlayingCardState.selected,
+                      imagePath: imagePath,
+                      onTap: onPlacedCardTap,
                     ),
                   ),
                 ),

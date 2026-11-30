@@ -1,9 +1,20 @@
+/*-------------------- promptd_scenario_reveal_view.dart --------------------*/
+// Plays the one-card-at-a-time scenario reveal before voting opens.
+// Supports both pairs (2 submissions) and throuples (3 submissions) using
+// the existing PromptdSubmissionBand without altering the card layout.
+//
+// Usage:
+//   PromptdScenarioRevealView(scenario: scenario, stage: stage)
+/*--------------------------------------------------------------------------*/
+
+//-------------------------------- Imports --------------------------------//
 import 'package:flutter/material.dart';
 import 'package:socialdeck/design_system/index.dart';
 
 import '../../domain/promptd_vote_models.dart';
 import '../voting/widgets/promptd_submission_band.dart';
 
+//----------------------- PromptdScenarioRevealView -----------------------//
 class PromptdScenarioRevealView extends StatelessWidget {
   const PromptdScenarioRevealView({
     super.key,
@@ -136,6 +147,13 @@ class PromptdScenarioRevealView extends StatelessWidget {
       case PromptdRevealStage.secondCard:
         return _card(
           scenario.submissions.length > 1 ? 1 : 0,
+        );
+
+      case PromptdRevealStage.thirdCard:
+        return _card(
+          scenario.submissions.length > 2
+              ? 2
+              : scenario.submissions.length - 1,
         );
 
       case PromptdRevealStage.blank:
