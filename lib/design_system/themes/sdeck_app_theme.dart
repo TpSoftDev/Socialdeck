@@ -45,10 +45,14 @@ class SDeckAppTheme {
     }
 
     return ThemeData(
+      brightness: brightness,
       textTheme: SDeckTextTheme.theme,
       scaffoldBackgroundColor: semanticColors.surface,
       useMaterial3: true,
       fontFamily: SDeckFontFamily.poppins,
+      progressIndicatorTheme: const ProgressIndicatorThemeData(
+        color: Colors.black,
+      ),
       extensions: <ThemeExtension<dynamic>>[semanticColors, componentColors],
     );
   }

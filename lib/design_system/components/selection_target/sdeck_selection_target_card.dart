@@ -44,6 +44,10 @@ class SDeckSelectionTargetCard extends StatelessWidget {
   /// Optional fixed height. When null the card hugs its content.
   final double? height;
 
+  /// Maximum card width (defaults to 482pt so right-aligned wide backgrounds
+  /// never vertically crop on iPad/tablet screens). Pass null to uncap.
+  final double? maxWidth;
+
   /// Optional drop shadow (e.g. Figma Home tutorial imageTarget 230:3681).
   final List<BoxShadow>? boxShadow;
 
@@ -56,6 +60,7 @@ class SDeckSelectionTargetCard extends StatelessWidget {
     this.backgroundAssetPath,
     this.onTap,
     this.height,
+    this.maxWidth = 482.0,
     this.boxShadow,
   });
 
@@ -67,7 +72,7 @@ class SDeckSelectionTargetCard extends StatelessWidget {
     );
     final TextTheme textTheme = Theme.of(context).textTheme;
 
-    return Material(
+    final Widget card = Material(
       type: MaterialType.transparency,
       color: Colors.transparent,
       child: InkWell(
@@ -98,6 +103,25 @@ class SDeckSelectionTargetCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    if (maxWidth == null) return card;
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        if (constraints.maxWidth <= maxWidth!) return card;
+        return Align(
+          alignment: Alignment.center,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: maxWidth!,
+              minHeight: constraints.minHeight,
+              maxHeight: constraints.maxHeight,
+            ),
+            child: card,
+          ),
+        );
+      },
     );
   }
 

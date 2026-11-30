@@ -274,13 +274,6 @@ class _DeckCardsPageState extends ConsumerState<DeckCardsPage> {
       context: context,
       title: 'Add Cards',
       buttons: [
-        //-------------------- Shuffle Search --------------------------------//
-        SDeckImageTarget(
-          title: 'Shuffle Search',
-          description: 'Select from 16 random photos',
-          onTap: () {},
-        ),
-
         //-------------------- Camera Roll -----------------------------------//
         SDeckSolidButton(
           text: 'Camera Roll',

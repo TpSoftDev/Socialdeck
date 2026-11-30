@@ -24,23 +24,21 @@ void main() {
       expect(setup.state.approvedExamples, isEmpty);
     },
   );
+
   testWidgets(
-    'fixed card pages approved examples and optional scrollable description',
+    'Figma promptTopicsDialog uses SDeckDialog for Topics and Examples views',
     (tester) async {
-      tester.view.physicalSize = const Size(320, 740);
+      tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final draft = GameSetupState(
         groupCategories: const ['Friends'],
         selectedTopics: const ['Memes'],
+        styleLevel: 'wild',
         groupDescription: List.filled(60, 'Group description.').join(' '),
         examplePrompts: const ['Rejected', 'Approved first', 'Approved second'],
         approvedExamples: const ['Approved first', 'Approved second'],
-        approvedExampleTopics: const {
-          'Approved first': ['Memes'],
-          'Approved second': ['Fitness'],
-        },
       );
       await tester.pumpWidget(
         MaterialApp(
@@ -48,64 +46,33 @@ void main() {
           home: Scaffold(body: PartyTopicsExamplesDialog(draft: draft)),
         ),
       );
-      final card = find.byKey(const ValueKey('topics-examples-card'));
-      final initialSize = tester.getSize(card);
-      final previous = find.byKey(const ValueKey('summary-previous'));
-      final next = find.byKey(const ValueKey('summary-next'));
-      final toggle = find.byKey(const ValueKey('summary-toggle'));
-      expect(tester.widget<IconButton>(previous).onPressed, isNull);
-      await tester.tap(next);
-      await tester.pumpAndSettle();
+      expect(find.byType(SDeckDialog), findsOneWidget);
+      expect(find.text('Topics'), findsOneWidget);
+      expect(find.text("Who's playing?"), findsOneWidget);
+      expect(find.text('Friends'), findsOneWidget);
+      expect(find.text('What topics?'), findsOneWidget);
+      expect(find.text('Memes'), findsOneWidget);
+      expect(find.text('How far to take?'), findsOneWidget);
+      expect(find.text('Unhinged (NSFW)'), findsOneWidget);
       expect(find.text('About your group'), findsOneWidget);
-      expect(tester.widget<IconButton>(next).onPressed, isNull);
-      await tester.drag(
-        find.byType(SingleChildScrollView),
-        const Offset(0, -200),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.getSize(card), initialSize);
+
+      final toggle = find.byKey(const ValueKey('summary-toggle'));
+      final close = find.byKey(const ValueKey('summary-close'));
+      // Figma promptTopicsDialog (6535:10013): Examples/Topics outline on left, Close solid on right.
+      expect(tester.getCenter(toggle).dx, lessThan(tester.getCenter(close).dx));
+
       await tester.tap(toggle);
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .getSize(find.byKey(const ValueKey('approved-example-card')))
-            .height,
-        280,
-      );
+      expect(find.text('Examples'), findsOneWidget);
+      expect(find.text('Similar Prompts'), findsOneWidget);
       expect(find.text('“Approved first”'), findsOneWidget);
-      expect(find.text('Memes'), findsOneWidget);
-      expect(find.text('Approved'), findsNothing);
-      expect(find.text('Fitness'), findsNothing);
-      expect(find.textContaining('Rejected'), findsNothing);
-      await tester.tap(next);
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .getSize(find.byKey(const ValueKey('approved-example-card')))
-            .height,
-        280,
-      );
       expect(find.text('“Approved second”'), findsOneWidget);
-      expect(find.text('Fitness'), findsOneWidget);
-      expect(find.text('Memes'), findsNothing);
-      expect(tester.widget<IconButton>(next).onPressed, isNull);
-      await tester.tap(previous);
-      await tester.pumpAndSettle();
-      expect(
-        tester
-            .getSize(find.byKey(const ValueKey('approved-example-card')))
-            .height,
-        280,
-      );
-      expect(find.text('“Approved first”'), findsOneWidget);
-      expect(find.text('Memes'), findsOneWidget);
-      expect(find.text('Approved'), findsNothing);
-      expect(find.text('Fitness'), findsNothing);
-      expect(tester.getSize(card), initialSize);
+      expect(find.textContaining('Rejected'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
-  testWidgets('no approvals and no description do not offer extra pages', (
+
+  testWidgets('empty approved examples shows empty copy on Examples view', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -116,11 +83,9 @@ void main() {
         ),
       ),
     );
-    final next = find.byKey(const ValueKey('summary-next'));
-    expect(tester.widget<IconButton>(next).onPressed, isNull);
     await tester.tap(find.byKey(const ValueKey('summary-toggle')));
     await tester.pumpAndSettle();
+    expect(find.text('Similar Prompts'), findsOneWidget);
     expect(find.text('No examples approved yet.'), findsOneWidget);
-    expect(tester.widget<IconButton>(next).onPressed, isNull);
   });
 }

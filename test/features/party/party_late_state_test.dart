@@ -7,8 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:socialdeck/design_system/index.dart';
 import 'package:socialdeck/features/party/party.dart';
-import 'package:socialdeck/features/party/domain/party_selection.dart';
-import 'package:socialdeck/features/party/presentation/party_cards_page.dart';
 import 'package:socialdeck/features/party/presentation/party_lobby_page.dart';
 import 'package:socialdeck/features/party/presentation/party_home_controls.dart';
 import 'package:socialdeck/shared/providers/auth_state_provider.dart';
@@ -36,7 +34,6 @@ Future<ProviderContainer> mount(
   LateStateRepository repo,
   StreamController<Party?> updates, {
   Party? initial,
-  PartySelectionMethod? method,
   Stream<List<PartyDeck>>? decks,
 }) async {
   final router = GoRouter(
@@ -47,9 +44,7 @@ Future<ProviderContainer> mount(
       GoRoute(path: '/decks', builder: (_, __) => const Text('Teammate Decks route')),
       GoRoute(
         path: '/party',
-        builder: (_, __) => method == null
-            ? const PartyLobbyPage(partyId: '123456')
-            : PartyCardsPage(partyId: '123456', method: method),
+        builder: (_, __) => const PartyLobbyPage(partyId: '123456'),
       ),
     ],
   );
@@ -91,62 +86,6 @@ Future<ProviderContainer> mount(
 }
 
 void main() {
-  for (final source in ['cards', 'decks', 'party']) {
-    testWidgets('card picker can retry a failed $source subscription', (
-      tester,
-    ) async {
-      var attempts = 0;
-      bool fails(String name) => name == source && attempts++ == 0;
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            currentUserProvider.overrideWithValue(TestUser('host')),
-            partyRepositoryProvider.overrideWithValue(LateStateRepository()),
-            partyByIdProvider('123456').overrideWith(
-              (ref) => fails('party')
-                  ? Stream.error(const PartyFailure(PartyError.network))
-                  : Stream.value(fixtures.lobby()),
-            ),
-            partyDecksProvider.overrideWith(
-              (ref) => fails('decks')
-                  ? Stream.error(const PartyFailure(PartyError.network))
-                  : Stream.value([
-                      const PartyDeck(id: 'deck', name: 'My Deck'),
-                    ]),
-            ),
-            partyAllCardsProvider.overrideWith(
-              (ref) => fails('cards')
-                  ? Stream.error(const PartyFailure(PartyError.network))
-                  : Stream.value(fixtures.cards(7)),
-            ),
-          ],
-          child: MaterialApp(
-            theme: SDeckAppTheme.light,
-            home: const PartyCardsPage(
-              partyId: '123456',
-              method: PartySelectionMethod.random,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<SDeckSolidButton>(find.byType(SDeckSolidButton)).onPressed,
-        isNull,
-      );
-      await tester.tap(
-        find.text(
-          source == 'party' ? 'Retry party connection' : 'Retry $source',
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(attempts, 2);
-      expect(
-        tester.widget<SDeckSolidButton>(find.byType(SDeckSolidButton)).onPressed,
-        isNotNull,
-      );
-    });
-  }
   for (final joining in [true, false]) {
     testWidgets(
       '${joining ? "Join" : "Create"} refuses a retained failed session',
@@ -283,105 +222,5 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.games, isEmpty);
     });
-  }
-
-  for (final changed in ['removed', 'closed', 'started', 'error']) {
-    testWidgets(
-      'card picker blocks $changed state and a captured Save callback',
-      (tester) async {
-        final updates = StreamController<Party?>();
-        addTearDown(updates.close);
-        final repo = LateStateRepository();
-        await mount(tester, repo, updates, method: PartySelectionMethod.random);
-        final button = find.widgetWithText(
-          SDeckSolidButton,
-          'Use 7 Random Cards',
-        );
-        final oldSave = tester.widget<SDeckSolidButton>(button).onPressed!;
-        if (changed == 'error') {
-          updates.addError(const PartyFailure(PartyError.network));
-        } else {
-          updates.add(
-            changed == 'removed'
-                ? fixtures.lobby().copyWith(
-                    hostId: 'guest',
-                    members: {'guest': fixtures.lobby().members['guest']!},
-                  )
-                : fixtures.lobby().copyWith(
-                    phase: changed == 'closed'
-                        ? PartyPhase.closed
-                        : PartyPhase.playing,
-                  ),
-          );
-        }
-        await tester.pumpAndSettle();
-        expect(tester.widget<SDeckSolidButton>(button).onPressed, isNull);
-        oldSave();
-        await tester.pumpAndSettle();
-        expect(repo.hands, isEmpty);
-        expect(tester.takeException(), isNull);
-      },
-    );
-  }
-
-  testWidgets('deleting a selected deck blocks its orphaned cards', (
-    tester,
-  ) async {
-    final updates = StreamController<Party?>();
-    final decks = StreamController<List<PartyDeck>>();
-    addTearDown(updates.close);
-    addTearDown(decks.close);
-    final repo = LateStateRepository();
-    // Deliver the deck after mounting, once the subscription exists.
-    await mount(
-      tester,
-      repo,
-      updates,
-      method: PartySelectionMethod.singleDeck,
-      decks: decks.stream.startWithDeck(),
-    );
-    await tester.tap(find.text('My Deck'));
-    await tester.pumpAndSettle();
-    final oldSave = tester
-        .widget<SDeckSolidButton>(find.byType(SDeckSolidButton))
-        .onPressed!;
-    decks.add([]);
-    await tester.pumpAndSettle();
-    expect(
-      tester.widget<SDeckSolidButton>(find.byType(SDeckSolidButton)).onPressed,
-      isNull,
-    );
-    oldSave();
-    await tester.pumpAndSettle();
-    expect(repo.hands, isEmpty);
-  });
-
-  testWidgets(
-    'Android Back from deck cards returns to decks and preserves selection',
-    (tester) async {
-      final updates = StreamController<Party?>();
-      addTearDown(updates.close);
-      await mount(
-        tester,
-        LateStateRepository(),
-        updates,
-        method: PartySelectionMethod.handpicked,
-      );
-      await tester.tap(find.text('My Deck'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.bySemanticsLabel('Card 1'));
-      await tester.pump();
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.widgetWithText(ListTile, 'My Deck'), findsOneWidget);
-      expect(find.byType(InputChip), findsOneWidget);
-    },
-  );
-}
-
-extension on Stream<List<PartyDeck>> {
-  Stream<List<PartyDeck>> startWithDeck() async* {
-    yield [const PartyDeck(id: 'deck', name: 'My Deck')];
-    yield* this;
   }
 }

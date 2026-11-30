@@ -12,8 +12,7 @@ import 'package:socialdeck/config/routes/constants/route_constants.dart';
 import 'package:socialdeck/design_system/index.dart';
 
 import '../../providers/game_setup_provider.dart';
-import 'prompt_settings_page.dart'
-    show PromptSettingsToggle, PromptSettingsPage;
+import 'prompt_settings_page.dart' show PromptSettingsPage;
 
 //------------------------------- PromptCustomSetupPage -----------------------------//
 class PromptCustomSetupPage extends ConsumerStatefulWidget {
@@ -76,6 +75,8 @@ class _PromptCustomSetupState extends ConsumerState<PromptCustomSetupPage> {
     final actions = ref.read(gameSetupProvider.notifier);
     return _PromptCustomSetupScaffold(
       question: 'Who are you playing with?',
+      heroAsset: SDeckPartyAssets.playingWith,
+      heroAspectRatio: 370 / 92.5,
       // IA: Frontend shell placeholder built from existing team components.
       // Frontend team: confirm composition against Figma; keep the wired logic.
       child: Column(
@@ -181,6 +182,8 @@ class _PromptCustomSetupOtherState extends ConsumerState<PromptCustomSetupOtherP
   Widget build(BuildContext context) {
     return _PromptCustomSetupScaffold(
       question: 'Who are you playing with?',
+      heroAsset: SDeckPartyAssets.playingWith,
+      heroAspectRatio: 370 / 92.5,
       child: _SetupEnvironment(
         placeholder: 'Enter a group/setting',
         onNext: () {
@@ -254,6 +257,8 @@ class _PromptCustomSetupMoodStage
     return _PromptCustomSetupScaffold(
       current: 2,
       question: 'What topics do you want to see?',
+      heroAsset: SDeckPartyAssets.topics,
+      heroAspectRatio: 370 / 92.5,
       // IA: Frontend shell placeholder using the team's existing controls.
       // Frontend team: finalize artwork/spacing; retain multi-select validation.
       child: Column(
@@ -329,6 +334,8 @@ class _PromptCustomSetupMoodOtherState extends ConsumerState<PromptCustomSetupMo
     return _PromptCustomSetupScaffold(
       current: 2,
       question: 'What is the mood?',
+      heroAsset: SDeckPartyAssets.topics,
+      heroAspectRatio: 370 / 92.5,
       child: _SetupEnvironment(
         placeholder: 'Enter a mood/vibe',
         onNext: () { 
@@ -354,9 +361,24 @@ class _IntensityState extends ConsumerState<PromptCustomSetupIntensityPage> {
   late final TextEditingController _age;
   // IA: Keep the requested SFW/NSFW labels; style never overrides Safe Mode.
   static const _styles = [
-    ('light', 'Light (SFW)', 'Prompts are clean and light.'),
-    ('bold', 'Bold', 'Adds some spice to the prompts.'),
-    ('wild', 'Wild (NSFW)', 'Be prepared for anything.'),
+    (
+      'light',
+      'Light (SFW)',
+      'Prompts are clean and light.',
+      SDeckPartyAssets.lightTakeSfw,
+    ),
+    (
+      'bold',
+      'Bold',
+      'Adds some spice to the prompts.',
+      SDeckPartyAssets.normalTake,
+    ),
+    (
+      'wild',
+      'Wild (NSFW)',
+      'Be prepared for anything.',
+      SDeckPartyAssets.unhingedTakeNsfw,
+    ),
   ];
   @override
   void initState() {
@@ -379,6 +401,8 @@ class _IntensityState extends ConsumerState<PromptCustomSetupIntensityPage> {
     return _PromptCustomSetupScaffold(
       current: 3,
       question: 'How far should we go?',
+      heroAsset: SDeckPartyAssets.howFar,
+      heroAspectRatio: 370 / 92.5,
       // IA: Frontend shell: reuse app cards and the exact existing settings switch.
       // Frontend team: finalize selected-card styling and artwork.
       child: Column(
@@ -387,24 +411,38 @@ class _IntensityState extends ConsumerState<PromptCustomSetupIntensityPage> {
           for (final style in _styles) ...[
             Semantics(
               selected: draft.styleLevel == style.$1,
-              child: Stack(
-                children: [
-                  SDeckSelectionTargetCard(
-                    key: ValueKey('style-${style.$1}'),
-                    title: style.$2,
-                    description: style.$3,
-                    background: const SDeckVisualPlaceholder(),
-                    onTap: () => actions.updateStyleLevel(style.$1),
-                  ),
-                  if (draft.styleLevel == style.$1)
-                    const Positioned(
-                      right: 8,
-                      top: 8,
-                      child: IgnorePointer(
-                        child: Icon(Icons.check_circle, size: 20),
+              child: Align(
+                alignment: Alignment.center,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 482.0),
+                  child: Stack(
+                    children: [
+                      SDeckSelectionTargetCard(
+                        key: ValueKey('style-${style.$1}'),
+                        title: style.$2,
+                        description: style.$3,
+                        background: SDeckVisualPlaceholder(
+                          asset: style.$4,
+                          fit: BoxFit.cover,
+                          alignment: Alignment.centerRight,
+                          borderRadius: BorderRadius.zero,
+                        ),
+                        onTap: () => actions.updateStyleLevel(style.$1),
                       ),
-                    ),
-                ],
+                      if (draft.styleLevel == style.$1)
+                        const Positioned(
+                          right: SDeckSpace.padding8,
+                          top: SDeckSpace.padding8,
+                          child: IgnorePointer(
+                            child: SDeckIcons(
+                              SDeckIcon.checkCircle,
+                              size: SDeckSize.size24,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
             const SizedBox(height: SDeckSpace.gap8),
@@ -430,7 +468,7 @@ class _IntensityState extends ConsumerState<PromptCustomSetupIntensityPage> {
               Semantics(
                 label: 'Safe Mode',
                 toggled: draft.safeMode,
-                child: PromptSettingsToggle(
+                child: SDeckToggleSwitch(
                   key: const ValueKey('style-safe-mode'),
                   value: draft.safeMode,
                   onChanged: actions.updateSafeMode,
@@ -543,6 +581,8 @@ class _PromptCustomSetupKeywordsState extends ConsumerState<PromptCustomSetupKey
     return _PromptCustomSetupScaffold(
       current: 4,
       question: 'Include any keywords & topics?',
+      heroAsset: SDeckPartyAssets.topics,
+      heroAspectRatio: 370 / 92.5,
       child: _SetupEnvironment(
         label: 'Keywords & Topics',
         placeholder: 'Enter one/many things',
@@ -618,6 +658,7 @@ class _GeneratingState extends ConsumerState<PromptCustomSetupGeneratingPage> {
           )
           : const _PromptStatusPage(
             status: 'Generating example prompts...',
+            asset: SDeckPartyAssets.generatingPrompts,
             logoOnly: true,
           );
 }
@@ -804,6 +845,12 @@ class _FinishingState extends ConsumerState<PromptCustomSetupFinishingPage> {
                     : _replacing > 0
                     ? 'Generating $_replacing replacement ${_replacing == 1 ? 'example' : 'examples'}...\n\nYour approved examples stay unchanged.'
                     : 'Finalizing prompts...',
+            asset:
+                _complete
+                    ? SDeckPartyAssets.promptsComplete
+                    : _replacing > 0
+                    ? SDeckPartyAssets.generatingPrompts
+                    : SDeckPartyAssets.finalizing,
             logoOnly: true,
             aspectRatio: _complete ? 1 : 370 / 185,
           );
@@ -815,12 +862,14 @@ class _FinishingState extends ConsumerState<PromptCustomSetupFinishingPage> {
 class _PromptStatusPage extends StatelessWidget {
   const _PromptStatusPage({
     required this.status,
+    this.asset,
     this.logoOnly = false,
     this.aspectRatio = 370 / 185,
   });
 
   final bool logoOnly;
   final String status;
+  final SDeckThemedAsset? asset;
   final double aspectRatio;
   final SDeckTopBarLeft left = SDeckTopBarLeft.back;
   final SDeckTopBarRight right = SDeckTopBarRight.icon;
@@ -859,6 +908,7 @@ class _PromptStatusPage extends StatelessWidget {
                     AspectRatio(
                       aspectRatio: aspectRatio,
                       child: SDeckVisualPlaceholder(
+                        asset: asset,
                         borderRadius: BorderRadius.circular(
                           SDeckRadius.borderRadius16,
                         ),
@@ -1079,6 +1129,7 @@ class _ExamplePromptPage extends StatelessWidget {
     return _PromptCustomSetupScaffold(
       current: 5,
       question: question,
+      heroAsset: SDeckPartyAssets.exampleLook,
       child: SizedBox(
         width: double.infinity,
         child: Column(
@@ -1190,6 +1241,7 @@ class _ExamplePromptEditState extends ConsumerState<_ExamplePromptEditPage> {
   Widget build(BuildContext context) => _PromptCustomSetupScaffold(
     current: 5,
     question: 'How could this prompt be better?',
+    heroAsset: SDeckPartyAssets.exampleLook,
     // IA: Frontend shell groups short labels three per row; longer labels get
     // wider rows. Reuse compact team chips without tall, broken-up words.
     child: Column(
@@ -1257,11 +1309,15 @@ class _PromptCustomSetupScaffold extends StatelessWidget {
     required this.child,
     required this.question,
     this.current = 1,
+    this.heroAsset,
+    this.heroAspectRatio = 370 / 185,
   });
 
   final Widget child;
   final String question;
   final int current;
+  final SDeckThemedAsset? heroAsset;
+  final double heroAspectRatio;
 
   @override
   Widget build(BuildContext context) {
@@ -1284,8 +1340,10 @@ class _PromptCustomSetupScaffold extends StatelessWidget {
                   children: [
                     _ProgressStatus(current: current, total: 5),
                     AspectRatio(
-                      aspectRatio: 370 / 185,
+                      aspectRatio: heroAspectRatio,
                       child: SDeckVisualPlaceholder(
+                        asset: heroAsset,
+                        fit: BoxFit.cover,
                         borderRadius: BorderRadius.circular(
                           SDeckRadius.borderRadius16,
                         ),

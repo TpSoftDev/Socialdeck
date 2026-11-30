@@ -35,6 +35,7 @@ class PartyLobbyBinding {
     this.onStart,
     this.cardsTitle = 'Pick 7 Cards',
     this.cardsDescription = 'Choose from one or many decks.',
+    this.cardsAsset,
     this.cardsStatus,
   });
   final ValueNotifier<PartyLobbyNotice?>? feedback;
@@ -51,6 +52,7 @@ class PartyLobbyBinding {
   final String? topicsStatus;
   final VoidCallback? onRetryTopics;
   final String cardsTitle, cardsDescription;
+  final SDeckThemedAsset? cardsAsset;
   final Widget? cardsStatus;
 }
 

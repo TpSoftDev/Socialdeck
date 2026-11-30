@@ -15,6 +15,9 @@ class SDeckVisualPlaceholder extends StatelessWidget {
     this.width,
     this.height,
     this.borderRadius,
+    this.asset,
+    this.fit = BoxFit.contain,
+    this.alignment = Alignment.center,
   });
 
   /// When null, expands to the maximum width of the parent (e.g. column).
@@ -26,6 +29,16 @@ class SDeckVisualPlaceholder extends StatelessWidget {
 
   /// Defaults to [SDeckRadius.borderRadius16].
   final BorderRadius? borderRadius;
+
+  /// Optional LM/DM artwork. When null, renders the default checkered placeholder.
+  /// When set, resolves the Light or Dark asset from `Theme.of(context).brightness`.
+  final SDeckThemedAsset? asset;
+
+  /// How the rendered image is inscribed into the container.
+  final BoxFit fit;
+
+  /// How the rendered image is aligned within the container.
+  final AlignmentGeometry alignment;
 
   /// Height of one row when the content width is split into [columnCount] equal
   /// columns (e.g. Figma 1×4 strip: [columnCount] = 4).
@@ -40,6 +53,10 @@ class SDeckVisualPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool usingFallback = asset == null;
+    final String assetPath =
+        asset?.resolveFor(context) ?? SDeckIcon.checkeredBackground;
+
     return Container(
       width: width ?? double.infinity,
       height: height ?? double.infinity,
@@ -47,9 +64,13 @@ class SDeckVisualPlaceholder extends StatelessWidget {
         borderRadius:
             borderRadius ?? BorderRadius.circular(SDeckRadius.borderRadius16),
         color: context.semantic.surfaceVariant,
-        image: const DecorationImage(
-          image: AssetImage(SDeckIcon.checkeredBackground),
-          fit: BoxFit.cover,
+        image: DecorationImage(
+          image: AssetImage(assetPath),
+          fit: fit,
+          alignment: alignment,
+          // Themed art stays a single image. The checker is a seamless tile,
+          // so other frame ratios (2:1, 3:1, 1:1) fill instead of letterboxing.
+          repeat: usingFallback ? ImageRepeat.repeat : ImageRepeat.noRepeat,
         ),
       ),
     );

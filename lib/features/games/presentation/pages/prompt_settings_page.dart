@@ -299,7 +299,7 @@ class _PromptSettingsState extends ConsumerState<PromptSettingsPage> {
                               title: 'Mix Cards',
                               description:
                                   "Shuffle everyone's cards and distribute.",
-                              trailing: PromptSettingsToggle(
+                              trailing: SDeckToggleSwitch(
                                 key: const ValueKey('party-mix-cards'),
                                 value: state.mixCards,
                                 onChanged: notifier.updateMixCards,
@@ -318,7 +318,7 @@ class _PromptSettingsState extends ConsumerState<PromptSettingsPage> {
                               title: 'Safe Mode',
                               description:
                                   'Scan and remove explicit/NSFW content.',
-                              trailing: PromptSettingsToggle(
+                              trailing: SDeckToggleSwitch(
                                 key: const ValueKey('party-safe-mode'),
                                 value: state.safeMode,
                                 onChanged: notifier.updateSafeMode,
@@ -473,51 +473,6 @@ class _SettingsRow extends StatelessWidget {
           ),
           trailing,
         ],
-      ),
-    );
-  }
-}
-
-//------------------------------- PromptSettingsToggle -----------------------------//
-// IA: Shared with Custom AI setup to keep the existing Safe Mode design.
-class PromptSettingsToggle extends StatelessWidget {
-  const PromptSettingsToggle({
-    super.key,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => onChanged(!value),
-      child: AnimatedContainer(
-        duration: SDeckMotionDuration.normal,
-        curve: SDeckMotionCurve.easeInOut,
-        width: 56,
-        height: SDeckSize.size32,
-        alignment: value ? Alignment.centerRight : Alignment.centerLeft,
-        decoration: BoxDecoration(
-          color: value
-              ? context.semantic.primary
-              : context.semantic.tertiary,
-          borderRadius: BorderRadius.circular(SDeckRadius.borderRadius24),
-          border: Border.all(
-            color: context.component.solidButtonBorder,
-            width: SDeckSize.size4,
-          ),
-        ),
-        child: Container(
-          width: SDeckSize.size24,
-          height: SDeckSize.size24,
-          decoration: BoxDecoration(
-            color: context.semantic.surface,
-            borderRadius: BorderRadius.circular(SDeckRadius.borderRadius24),
-          ),
-        ),
       ),
     );
   }

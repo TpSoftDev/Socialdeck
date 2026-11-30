@@ -41,9 +41,10 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
   bool _rejoinedGame = false;
   bool _reportedPartyGone = false;
   bool _sessionMediaCleanupStarted = false;
-  // Figma lobby Cards tile after a successful pick (method name + subtitle).
+  // Figma lobby Cards tile after a successful pick (method name + subtitle + art).
   String? _selectedCardsMethodTitle;
   String? _selectedCardsMethodDescription;
+  SDeckThemedAsset? _selectedCardsAsset;
   final feedback = ValueNotifier<PartyLobbyNotice?>(null);
   @override
   void dispose() {
@@ -326,12 +327,19 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
                         ? 'Choose from one or many decks.'
                         : (_selectedCardsMethodDescription ??
                             '${currentHand.cards.length}/7 cards selected.'),
+                cardsAsset:
+                    currentHand == null || currentHand.cards.isEmpty
+                        ? SDeckPartyAssets.pickSevenCards
+                        : (_selectedCardsAsset ??
+                            SDeckPartyAssets.pickSevenCards),
                 cardsStatus:
                     handSnapshot.hasError
-                        ? TextButton(
+                        ? SDeckOutlineButton(
+                          text: 'Retry cards',
+                          size: SDeckButtonSize.small,
+                          fullWidth: true,
                           onPressed:
                               () => ref.invalidate(partyHandProvider(party.id)),
-                          child: const Text('Retry cards'),
                         )
                         : null,
                 onReady:
@@ -479,6 +487,8 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
     String title,
     String text,
     String action, {
+    required SDeckThemedAsset visualAsset,
+    BoxFit fit = BoxFit.contain,
     bool Function(WidgetRef)? canConfirm,
     String Function(WidgetRef)? liveDescription,
   }) async =>
@@ -493,6 +503,11 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
                     child: SDeckDialog(
                       title: title,
                       description: liveDescription?.call(ref) ?? text,
+                      content: SDeckVisualPlaceholder(
+                        asset: visualAsset,
+                        fit: fit,
+                        borderRadius: BorderRadius.zero,
+                      ),
                       showClose: false,
                       dialogWidth:
                           MediaQuery.sizeOf(context).width -
@@ -663,25 +678,33 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
                   // measured count. Replace it with Social data when available.
                   navLink: active && member.uid != uid,
                   navLinkTitle: 'View',
-                  // TODO(IA): Route to this member's public profile once implemented.
-                  // Explain the missing destination instead of silently ignoring taps.
+                  // TODO(party): Route to this member's Social profile once implemented
+                  // (Figma Select Player Character 6059:6851: "Pressing this will allow
+                  // the user to view this players profile.").
                   onNavLinkTap:
                       active && member.uid != uid
                           ? () => showDialog<void>(
                             context: ctx,
+                            barrierColor: const Color.fromRGBO(31, 31, 31, 0.25),
                             builder:
-                                (dialogContext) => AlertDialog(
-                                  title: const Text('Profile coming soon'),
-                                  content: const Text(
-                                    'Viewing player profiles is not connected yet. “Knows 3+” is a design placeholder for now.',
+                                (dialogContext) => Dialog(
+                                  backgroundColor: Colors.transparent,
+                                  insetPadding: const EdgeInsets.all(
+                                    SDeckSpace.margin32,
                                   ),
-                                  actions: [
-                                    TextButton(
-                                      onPressed:
-                                          () => Navigator.pop(dialogContext),
-                                      child: const Text('OK'),
-                                    ),
-                                  ],
+                                  child: SDeckDialog(
+                                    title: 'Profile Coming Soon',
+                                    description:
+                                        'Viewing player profiles is not connected yet.',
+                                    showVisualPlaceholder: false,
+                                    dialogWidth:
+                                        MediaQuery.sizeOf(dialogContext).width -
+                                        2 * SDeckSpace.margin32,
+                                    primaryButtonText: 'OK',
+                                    onPrimaryPressed:
+                                        () => Navigator.pop(dialogContext),
+                                    onClose: () => Navigator.pop(dialogContext),
+                                  ),
                                 ),
                           )
                           : null,
@@ -735,6 +758,8 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
                                     'Wait!',
                                     'Are you sure you want to kick ${member.name}?',
                                     'Kick',
+                                    visualAsset: SDeckPartyAssets.kickPlayer,
+                                    fit: BoxFit.cover,
                                     // IA: Explain a departure while this dialog is open;
                                     // do not leave a disabled Kick button without context.
                                     liveDescription: (dialogRef) {
@@ -945,6 +970,7 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
           _selectedCardsMethodTitle = 'Free-to-Choose';
           _selectedCardsMethodDescription =
               'Handpick all 7 cards yourself.';
+          _selectedCardsAsset = SDeckPartyAssets.freeToChooseLarge;
         });
         return;
       case PartyPickCardsMethod.singleDeck:
@@ -974,6 +1000,7 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
           _selectedCardsMethodTitle = 'Single Deck';
           _selectedCardsMethodDescription =
               'Handpick 7 cards from one deck.';
+          _selectedCardsAsset = SDeckPartyAssets.singleDeckLarge;
         });
         return;
       case PartyPickCardsMethod.cameraRoll:
@@ -1001,6 +1028,7 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
           _selectedCardsMethodTitle = 'Camera Roll';
           _selectedCardsMethodDescription =
               'Pick 7 photos from your phone.';
+          _selectedCardsAsset = null;
         });
     }
   }
@@ -1099,10 +1127,19 @@ class _PartyInviteSheetState extends ConsumerState<PartyInviteSheet> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (items.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.all(16),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        SDeckSpace.padding16,
+                        SDeckSpace.padding16,
+                        SDeckSpace.padding16,
+                        0,
+                      ),
                       child: Text(
                         'No friends available. Share your party code to invite players.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.caption.copyWith(
+                          color: context.semantic.secondary,
+                        ),
                       ),
                     ),
                   // The same friend sheet used in Game Dev, with UIDs instead of names

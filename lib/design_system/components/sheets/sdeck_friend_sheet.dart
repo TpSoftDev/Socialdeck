@@ -189,13 +189,19 @@ class _SDeckFriendSheetState extends State<SDeckFriendSheet> {
     final BorderRadius radius = BorderRadius.circular(
       SDeckRadius.borderRadius16,
     );
-    return ClipRRect(
+    final Widget banner = ClipRRect(
       borderRadius: radius,
       child: Stack(
         fit: StackFit.passthrough,
         children: <Widget>[
-          // TODO(party): swap for the Rive combination lock once rive is a dependency.
-          Positioned.fill(child: SDeckVisualPlaceholder(borderRadius: radius)),
+          // Figma Invite Sheet (6059:4985): Game Code banner artwork.
+          Positioned.fill(
+            child: SDeckVisualPlaceholder(
+              asset: SDeckPartyAssets.gameCode,
+              fit: BoxFit.cover,
+              borderRadius: radius,
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: SDeckSpace.padding12),
             child: Column(
@@ -216,17 +222,20 @@ class _SDeckFriendSheetState extends State<SDeckFriendSheet> {
               ],
             ),
           ),
-          if (widget.onCopyCode != null)
-            Positioned(
-              top: 0,
-              right: 0,
-              child: IconButton(
-                tooltip: 'Copy party code',
-                icon: const Icon(Icons.copy),
-                onPressed: widget.onCopyCode,
-              ),
-            ),
         ],
+      ),
+    );
+    if (widget.onCopyCode == null) return banner;
+    return Semantics(
+      button: true,
+      label: 'Copy party code',
+      child: Tooltip(
+        message: 'Copy party code',
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: widget.onCopyCode,
+          child: banner,
+        ),
       ),
     );
   }

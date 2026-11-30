@@ -456,6 +456,9 @@ class _HomePageState extends ConsumerState<HomePage>
                                     ),
                                     const SizedBox(height: SDeckSpace.gap8),
                                   ],
+                                  const PartyHomeControls(
+                                    part: PartyHomeControlsPart.partyCard,
+                                  ),
                                   SizedBox(
                                     height: whatsNewH,
                                     child: SDeckCarouselCard(
@@ -465,14 +468,17 @@ class _HomePageState extends ConsumerState<HomePage>
                                       totalSegments: 3,
                                       currentIndex: 0,
                                       height: whatsNewH,
-                                      backgroundAssetPath:
-                                          SDeckIcon.checkeredBackground,
+                                      background: const SDeckVisualPlaceholder(
+                                        borderRadius: BorderRadius.zero,
+                                      ),
                                       onPrevious: () {},
                                       onNext: () {},
                                     ),
                                   ),
                                   const SizedBox(height: SDeckSpace.gap8),
-                                  const PartyHomeControls(),
+                                  const PartyHomeControls(
+                                    part: PartyHomeControlsPart.actions,
+                                  ),
                                   const SizedBox(height: SDeckSpace.padding16),
                                 ],
                               ),

@@ -1,278 +1,208 @@
+/*--------------------- party_topics_examples_dialog.dart --------------------*/
+// Figma: Socialdeck - Party → Polished (v0.2) → Topics & Examples Edge Case
+//   - Topics view:   node 6535:10013 (promptTopicsDialog)
+//   - Examples view: node 6535:11359 (promptTopicsDialog)
+//
+// Built directly on SDeckDialog (showClose: false, showVisualPlaceholder: false)
+// with SDeckChip sections for Topics and quoted Similar Prompts for Examples.
+/*--------------------------------------------------------------------------*/
+
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:socialdeck/design_system/index.dart';
 import '../../domain/game_setup_state.dart';
 
-// IA: Frontend shell reuses app controls. Both views share one fixed-size card.
-// Frontend team: replace placeholder styling/artwork while retaining scrolling.
 class PartyTopicsExamplesDialog extends StatefulWidget {
   const PartyTopicsExamplesDialog({super.key, required this.draft});
+
   final GameSetupState draft;
+
   @override
-  State<PartyTopicsExamplesDialog> createState() => _SummaryState();
+  State<PartyTopicsExamplesDialog> createState() =>
+      _PartyTopicsExamplesDialogState();
 }
 
-class _SummaryState extends State<PartyTopicsExamplesDialog> {
+class _PartyTopicsExamplesDialogState extends State<PartyTopicsExamplesDialog> {
+  static const List<SDeckChipColor> _groupChipColors = <SDeckChipColor>[
+    SDeckChipColor.mintGreen,
+    SDeckChipColor.lavender,
+    SDeckChipColor.tangerine,
+    SDeckChipColor.brightCoral,
+    SDeckChipColor.skyBlue,
+  ];
+
+  static const List<SDeckChipColor> _topicChipColors = <SDeckChipColor>[
+    SDeckChipColor.tangerine,
+    SDeckChipColor.mintGreen,
+    SDeckChipColor.lavender,
+    SDeckChipColor.brightCoral,
+    SDeckChipColor.skyBlue,
+  ];
+
   bool _examples = false;
-  int _exampleIndex = 0;
-  int _topicIndex = 0;
-  Widget _section(String label, List<String> values, SDeckChipColor color) =>
-      Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: Theme.of(context).textTheme.bodySmall),
-          const SizedBox(height: SDeckSpace.gap8),
-          Wrap(
-            spacing: SDeckSpace.gap4,
-            runSpacing: SDeckSpace.gap4,
-            children: [
-              for (final value in values) SDeckChip(label: value, color: color),
-            ],
+
+  Widget _buildChipSection(
+    BuildContext context,
+    String label,
+    List<String> values,
+    List<SDeckChipColor> palette,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: Theme.of(
+            context,
+          ).textTheme.caption.copyWith(color: context.semantic.secondary),
+        ),
+        const SizedBox(height: SDeckSpace.gap8),
+        Wrap(
+          spacing: SDeckSpace.gap4,
+          runSpacing: SDeckSpace.gap4,
+          children: [
+            for (int i = 0; i < values.length; i++)
+              SDeckChip(label: values[i], color: palette[i % palette.length]),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTopicsContent(
+    BuildContext context,
+    List<String> groups,
+    List<String> topics,
+    String style,
+    String groupDescription,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildChipSection(context, "Who's playing?", groups, _groupChipColors),
+        const SizedBox(height: SDeckSpace.gap16),
+        _buildChipSection(context, 'What topics?', topics, _topicChipColors),
+        const SizedBox(height: SDeckSpace.gap16),
+        _buildChipSection(
+          context,
+          'How far to take?',
+          <String>[style],
+          const <SDeckChipColor>[SDeckChipColor.tangerine],
+        ),
+        if (groupDescription.isNotEmpty) ...[
+          const SizedBox(height: SDeckSpace.gap16),
+          Text(
+            'About your group',
+            style: Theme.of(
+              context,
+            ).textTheme.caption.copyWith(color: context.semantic.secondary),
           ),
-          const SizedBox(height: SDeckSpace.padding16),
+          const SizedBox(height: SDeckSpace.gap8),
+          Text(
+            groupDescription,
+            style: Theme.of(
+              context,
+            ).textTheme.footer.copyWith(color: context.semantic.primary),
+          ),
         ],
-      );
+      ],
+    );
+  }
+
+  Widget _buildExamplesContent(BuildContext context, List<String> prompts) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          'Similar Prompts',
+          style: Theme.of(
+            context,
+          ).textTheme.caption.copyWith(color: context.semantic.secondary),
+        ),
+        const SizedBox(height: SDeckSpace.gap8),
+        if (prompts.isEmpty)
+          Text(
+            'No examples approved yet.',
+            style: Theme.of(
+              context,
+            ).textTheme.footer.copyWith(color: context.semantic.secondary),
+          )
+        else
+          for (final String prompt in prompts)
+            Text(
+              '“$prompt”',
+              style: Theme.of(
+                context,
+              ).textTheme.footer.copyWith(color: context.semantic.primary),
+            ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final draft = widget.draft;
-    final groups =
+    final GameSetupState draft = widget.draft;
+    final List<String> groups =
         draft.groupCategories
-            .expand((v) => v == 'Other' ? draft.customGroups : [v])
+            .expand((v) => v == 'Other' ? draft.customGroups : <String>[v])
             .toList();
-    final topics =
+    final List<String> topics =
         draft.selectedTopics
-            .expand((v) => v == 'Other' ? draft.customTopics : [v])
+            .expand((v) => v == 'Other' ? draft.customTopics : <String>[v])
             .toList();
-    final style = switch (draft.styleLevel) {
-      'light' => 'Light (SFW)',
-      'bold' => 'Bold',
-      'wild' => 'Wild (NSFW)',
+    final String style = switch (draft.styleLevel) {
+      'light' => 'Chill (SFW)',
+      'bold' => 'Normal',
+      'wild' => 'Unhinged (NSFW)',
       _ => 'Not selected',
     };
-    // IA: Read the saved approvals only; rejected/generated-only prompts stay out.
-    final prompts = draft.approvedExamples;
-    final pageCount =
-        _examples
-            ? prompts.length
-            : draft.groupDescription.trim().isEmpty
-            ? 1
-            : 2;
-    final pageIndex = _examples ? _exampleIndex : _topicIndex;
-    void move(int delta) => setState(() {
-      if (_examples) {
-        _exampleIndex += delta;
-      } else {
-        _topicIndex += delta;
-      }
-    });
+    final String groupDescription = draft.groupDescription.trim();
+    final List<String> prompts = draft.approvedExamples;
+    final double dialogWidth =
+        MediaQuery.sizeOf(context).width - 2 * SDeckSpace.margin32;
+    final double maxBodyHeight = math.min(
+      360,
+      MediaQuery.sizeOf(context).height * 0.48,
+    );
+
     return Dialog(
-      backgroundColor: context.semantic.surface,
-      insetPadding: const EdgeInsets.all(20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      child: SizedBox(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(SDeckSpace.margin32),
+      child: SDeckDialog(
         key: const ValueKey('topics-examples-card'),
-        width: 360,
-        height: math.min(520, MediaQuery.sizeOf(context).height * .76),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                _examples ? 'Examples' : 'Topics',
-                style: Theme.of(context).textTheme.h6,
-              ),
-              const SizedBox(height: SDeckSpace.padding16),
-              // IA: Only content scrolls. Card and footer do not jump when toggled.
-              Expanded(
-                child: SingleChildScrollView(
-                  key: ValueKey('$_examples-$pageIndex'),
-                  child:
-                      _examples
-                          ? prompts.isEmpty
-                              ? Text(
-                                'No examples approved yet.',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              )
-                              // IA: Frontend shell uses existing colors/chips and keeps approved text unchanged.
-                              // IA: Fixed gray-card height across every example; long content scrolls inside.
-                              : Container(
-                                key: const ValueKey('approved-example-card'),
-                                height: 280,
-                                padding: const EdgeInsets.all(18),
-                                decoration: BoxDecoration(
-                                  color: context.component.selectionTargetBorder
-                                      .withValues(alpha: .10),
-                                  border: Border.all(
-                                    color:
-                                        context.component.selectionTargetBorder,
-                                  ),
-                                  borderRadius: BorderRadius.circular(20),
-                                ),
-                                child: SingleChildScrollView(
-                                  key: ValueKey(
-                                    'example-content-$_exampleIndex',
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      Text(
-                                        '${_exampleIndex + 1} of ${prompts.length}',
-                                        style:
-                                            Theme.of(
-                                              context,
-                                            ).textTheme.bodySmall,
-                                      ),
-                                      // IA: Keep the counter separate. Group saved topic tags together
-                                      // with consistent gaps; extra tags wrap instead of spreading apart.
-                                      if ((draft.approvedExampleTopics[prompts[_exampleIndex]] ??
-                                              const <String>[])
-                                          .isNotEmpty) ...[
-                                        const SizedBox(height: 10),
-                                        Wrap(
-                                          spacing: 6,
-                                          runSpacing: 6,
-                                          children: [
-                                            for (final topic
-                                                in draft
-                                                    .approvedExampleTopics[prompts[_exampleIndex]]!)
-                                              SDeckChip(
-                                                label: topic,
-                                                color: SDeckChipColor.mintGreen,
-                                              ),
-                                          ],
-                                        ),
-                                      ],
-                                      const SizedBox(height: 24),
-                                      Icon(
-                                        Icons.format_quote_rounded,
-                                        size: 30,
-                                        color: context.component.textSecondary
-                                            .withValues(alpha: .45),
-                                      ),
-                                      const SizedBox(height: 12),
-                                      Text(
-                                        '“${prompts[_exampleIndex]}”',
-                                        textAlign: TextAlign.center,
-                                        style: Theme.of(
-                                          context,
-                                        ).textTheme.bodyLarge?.copyWith(
-                                          fontWeight: FontWeight.w500,
-                                          height: 1.45,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 24),
-                                    ],
-                                  ),
-                                ),
-                              )
-                          : _topicIndex == 1
-                          ? Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'About your group',
-                                style: Theme.of(context).textTheme.bodyLarge,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                draft.groupDescription,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ],
-                          )
-                          : Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _section(
-                                "Who's playing?",
-                                groups,
-                                SDeckChipColor.tangerine,
-                              ),
-                              _section(
-                                'What topics?',
-                                topics,
-                                SDeckChipColor.mintGreen,
-                              ),
-                              _section('Prompt style', [
-                                style,
-                              ], SDeckChipColor.vibrantYellow),
-                              Text(
-                                'Safe Mode: ${draft.safeMode ? 'On' : 'Off'}',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                              if (draft.averageAge != null)
-                                Text(
-                                  'Average group age: ${draft.averageAge}',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                            ],
-                          ),
-                ),
-              ),
-              // IA: Fixed arrow controls; stop at each end instead of wrapping unexpectedly.
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconButton(
-                    key: const ValueKey('summary-previous'),
-                    tooltip: 'Previous page',
-                    style: IconButton.styleFrom(
-                      side: BorderSide(
-                        color: context.component.selectionTargetBorder,
-                      ),
-                      shape: const CircleBorder(),
+        title: _examples ? 'Examples' : 'Topics',
+        showClose: false,
+        showVisualPlaceholder: false,
+        dialogWidth: dialogWidth,
+        descriptionWidget: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxBodyHeight),
+          child: SingleChildScrollView(
+            key: ValueKey<bool>(_examples),
+            child:
+                _examples
+                    ? _buildExamplesContent(context, prompts)
+                    : _buildTopicsContent(
+                      context,
+                      groups,
+                      topics,
+                      style,
+                      groupDescription,
                     ),
-                    icon: const Icon(Icons.chevron_left),
-                    onPressed: pageIndex > 0 ? () => move(-1) : null,
-                  ),
-                  Text(
-                    pageCount == 0
-                        ? '0 approved'
-                        : '${pageIndex + 1} / $pageCount',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  IconButton(
-                    key: const ValueKey('summary-next'),
-                    tooltip: 'Next page',
-                    style: IconButton.styleFrom(
-                      side: BorderSide(
-                        color: context.component.selectionTargetBorder,
-                      ),
-                      shape: const CircleBorder(),
-                    ),
-                    icon: const Icon(Icons.chevron_right),
-                    onPressed: pageIndex + 1 < pageCount ? () => move(1) : null,
-                  ),
-                ],
-              ),
-              const SizedBox(height: SDeckSpace.padding16),
-              Row(
-                children: [
-                  Expanded(
-                    child: SDeckSolidButton(
-                      key: const ValueKey('summary-close'),
-                      text: 'Close',
-                      fullWidth: true,
-                      size: SDeckButtonSize.small,
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ),
-                  const SizedBox(width: SDeckSpace.gap8),
-                  Expanded(
-                    child: SDeckOutlineButton(
-                      key: const ValueKey('summary-toggle'),
-                      text: _examples ? 'Topics' : 'Examples',
-                      fullWidth: true,
-                      size: SDeckButtonSize.small,
-                      onPressed: () => setState(() => _examples = !_examples),
-                    ),
-                  ),
-                ],
-              ),
-            ],
           ),
+        ),
+        secondaryAction: SDeckOutlineButton(
+          key: const ValueKey('summary-toggle'),
+          text: _examples ? 'Topics' : 'Examples',
+          size: SDeckButtonSize.medium,
+          onPressed: () => setState(() => _examples = !_examples),
+        ),
+        primaryAction: SDeckSolidButton(
+          key: const ValueKey('summary-close'),
+          text: 'Close',
+          size: SDeckButtonSize.medium,
+          onPressed: () => Navigator.pop(context),
         ),
       ),
     );

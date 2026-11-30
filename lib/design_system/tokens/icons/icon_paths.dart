@@ -66,5 +66,8 @@ class SDeckIcon {
   static const String promptdSticker = "assets/icons/misc/promptd.png";
 
   //*************************** Background Patterns ****************************//
-  static const String checkeredBackground = "assets/backgrounds/checkered-background.png";
+  /// 1536×384 (4:1) seamless checker. Matches the wide party banner frames so
+  /// [BoxFit.contain] fills them. The old 256×256 square remains at
+  /// assets/backgrounds/checkered-background.png and is no longer referenced.
+  static const String checkeredBackground = "assets/Shared/checkered-placeholder.png";
 }

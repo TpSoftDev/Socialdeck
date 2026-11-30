@@ -9,9 +9,20 @@ import '../party.dart';
 import 'party_feedback.dart';
 import 'party_invitations_list.dart';
 
+/// Which piece of the Home party block to draw.
+/// [all] is the card plus the actions, for screens that do not insert
+/// What's New between them. Home itself splits the block so the party
+/// card sits above the carousel.
+enum PartyHomeControlsPart { all, partyCard, actions }
+
 /// Home subscribes to membership instead of relying on navigation extras.
 class PartyHomeControls extends ConsumerStatefulWidget {
-  const PartyHomeControls({super.key});
+  const PartyHomeControls({
+    super.key,
+    this.part = PartyHomeControlsPart.all,
+  });
+
+  final PartyHomeControlsPart part;
 
   @override
   ConsumerState<PartyHomeControls> createState() => _PartyHomeControlsState();
@@ -137,7 +148,11 @@ class _PartyHomeControlsState extends ConsumerState<PartyHomeControls> {
 
   @override
   Widget build(BuildContext context) {
-    if (ref.watch(currentUserProvider) == null) {
+    final signedIn = ref.watch(currentUserProvider) != null;
+    if (!signedIn) {
+      if (widget.part == PartyHomeControlsPart.partyCard) {
+        return const SizedBox.shrink();
+      }
       return const Padding(
         padding: EdgeInsets.all(16),
         child: Text('Sign in to create or join a party.'),
@@ -152,40 +167,47 @@ class _PartyHomeControlsState extends ConsumerState<PartyHomeControls> {
     });
 
     final party = active.asData?.value;
+    final inParty = party != null && party.phase != PartyPhase.closed;
+    final showCard =
+        widget.part != PartyHomeControlsPart.actions && inParty;
+    final showActions = widget.part != PartyHomeControlsPart.partyCard;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (actions.isLoading || active.isLoading)
+        if (showActions && (actions.isLoading || active.isLoading))
           const LinearProgressIndicator(),
-        if (party != null && party.phase != PartyPhase.closed) ...[
+        if (showCard) ...[
           SDeckSelectionTargetCard(
-            title: "${party.members[party.hostId]?.name ?? 'Your'}'s Party",
-            description:
-                party.game == null
-                    ? 'No game selected · ${party.members.length}/8'
-                    : "Prompt'd · ${party.phase == PartyPhase.playing ? 'In game' : 'Lobby'}",
-            backgroundAssetPath: SDeckIcon.checkeredBackground,
-            onTap: () => context.go('/home/party/${party.id}'),
+            title: 'Your Party',
+            description: "Prompt'd",
+            background: const SDeckVisualPlaceholder(
+              borderRadius: BorderRadius.zero,
+            ),
+            onTap: () => context.go('/home/party/${party!.id}'),
           ),
-          const SizedBox(height: 8),
-          const Text(
-            'Return to your party to leave or disband before creating another.',
-          ),
+          const SizedBox(height: SDeckSpace.gap8),
         ],
+        if (showActions) ...[
         SDeckSelectionTargetCard(
           title: 'Create Party',
           description: 'Start a new game',
-          backgroundAssetPath: SDeckIcon.checkeredBackground,
+          background: const SDeckVisualPlaceholder(
+            borderRadius: BorderRadius.zero,
+          ),
           onTap: () => openPartyFlow(context, ref, joining: false),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: SDeckSpace.gap8),
         SDeckSelectionTargetCard(
           title: 'Join a Party',
           description: 'Insert a game code',
-          backgroundAssetPath: SDeckIcon.checkeredBackground,
+          background: const SDeckVisualPlaceholder(
+            borderRadius: BorderRadius.zero,
+          ),
           onTap: () => openPartyFlow(context, ref, joining: true),
         ),
         const PartyInvitationsList(),
+        ],
       ],
     );
   }

@@ -112,6 +112,7 @@ class _ReadyPhaseViewState extends State<ReadyPhaseView> {
                             child:
                                 widget.imagePath == null
                                     ? const SDeckVisualPlaceholder(
+                                      asset: SDeckPartyAssets.imReady,
                                       borderRadius: BorderRadius.zero,
                                     )
                                     : Image.asset(

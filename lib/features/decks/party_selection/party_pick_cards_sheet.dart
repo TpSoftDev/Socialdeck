@@ -34,6 +34,12 @@ Future<PartyPickCardsMethod?> showPartyPickCardsSheet({
       SDeckImageTarget(
         title: 'Single Deck',
         description: 'Handpick 7 cards from one deck.',
+        background: const SDeckVisualPlaceholder(
+          asset: SDeckPartyAssets.singleDeck,
+          fit: BoxFit.cover,
+          alignment: Alignment.centerRight,
+          borderRadius: BorderRadius.zero,
+        ),
         onTap: () {
           method = PartyPickCardsMethod.singleDeck;
           Navigator.of(context, rootNavigator: true).pop();
@@ -44,6 +50,12 @@ Future<PartyPickCardsMethod?> showPartyPickCardsSheet({
       SDeckImageTarget(
         title: 'Free-to-Choose',
         description: 'Handpick all 7 cards yourself.',
+        background: const SDeckVisualPlaceholder(
+          asset: SDeckPartyAssets.freeToChoose,
+          fit: BoxFit.cover,
+          alignment: Alignment.centerRight,
+          borderRadius: BorderRadius.zero,
+        ),
         onTap: () {
           method = PartyPickCardsMethod.freeToChoose;
           Navigator.of(context, rootNavigator: true).pop();

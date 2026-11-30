@@ -12,6 +12,7 @@ import '../../tokens/index.dart';
 import '../buttons/button_enums.dart';
 import '../buttons/sdeck_outline_button.dart';
 import '../buttons/sdeck_solid_button.dart';
+import '../placeholders/sdeck_visual_placeholder.dart';
 
 //=============================== SDeckDialog ===============================//
 class SDeckDialog extends StatelessWidget {
@@ -259,15 +260,7 @@ class _DialogContent extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         height: contentHeight,
-        child: const DecoratedBox(
-          decoration: BoxDecoration(
-            color: Color(0xFFD3D3D3),
-            image: DecorationImage(
-              image: AssetImage(SDeckIcon.checkeredBackground),
-              fit: BoxFit.cover,
-            ),
-          ),
-        ),
+        child: const SDeckVisualPlaceholder(borderRadius: BorderRadius.zero),
       ),
     );
   }

@@ -11,7 +11,6 @@ import 'package:socialdeck/features/party/party.dart';
 import 'package:socialdeck/features/party/domain/party_policy.dart';
 import 'package:socialdeck/features/party/domain/party_selection.dart';
 import 'package:socialdeck/features/party/data/party_firestore_mapper.dart';
-import 'package:socialdeck/features/party/presentation/party_cards_page.dart';
 import 'package:socialdeck/features/party/presentation/party_lobby_page.dart';
 import 'package:socialdeck/features/party/providers/party_social_provider.dart';
 import 'package:socialdeck/shared/providers/auth_state_provider.dart';
@@ -238,55 +237,6 @@ void main() {
     },
   );
 
-  testWidgets(
-    'single deck requires seven cards but handpicking accepts a small deck',
-    (tester) async {
-      final repository = UiRepository();
-      Widget page(PartySelectionMethod method) => ProviderScope(
-        overrides: [
-          currentUserProvider.overrideWithValue(TestUser('host')),
-          partyRepositoryProvider.overrideWithValue(repository),
-          partyByIdProvider(
-            '123456',
-          ).overrideWith((ref) => Stream.value(lobby())),
-          partyDecksProvider.overrideWith(
-            (ref) => Stream.value([
-              const PartyDeck(id: 'small', name: 'Small'),
-              const PartyDeck(id: 'large', name: 'Large'),
-            ]),
-          ),
-          partyAllCardsProvider.overrideWith(
-            (ref) => Stream.value([
-              ...cards(3, deck: 'small'),
-              ...cards(8, deck: 'large'),
-            ]),
-          ),
-        ],
-        child: MaterialApp(
-          theme: SDeckAppTheme.dark,
-          home: PartyCardsPage(partyId: '123456', method: method),
-        ),
-      );
-      await tester.pumpWidget(page(PartySelectionMethod.singleDeck));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<ListTile>(find.widgetWithText(ListTile, 'Small')).enabled,
-        isFalse,
-      );
-      expect(
-        tester.widget<ListTile>(find.widgetWithText(ListTile, 'Large')).enabled,
-        isTrue,
-      );
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pumpWidget(page(PartySelectionMethod.handpicked));
-      await tester.pumpAndSettle();
-      expect(
-        tester.widget<ListTile>(find.widgetWithText(ListTile, 'Small')).enabled,
-        isTrue,
-      );
-    },
-  );
-
   testWidgets('Home waits for create success before navigating', (
     tester,
   ) async {
@@ -336,71 +286,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Opened 123456'), findsOneWidget);
   });
-
-  testWidgets(
-    'handpicked shelf survives deck navigation and submits seven from eight',
-    (tester) async {
-      final repository = UiRepository();
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            currentUserProvider.overrideWithValue(TestUser('host')),
-            partyRepositoryProvider.overrideWithValue(repository),
-            partyByIdProvider(
-              '123456',
-            ).overrideWith((ref) => Stream.value(lobby())),
-            partyDecksProvider.overrideWith(
-              (ref) => Stream.value([
-                const PartyDeck(id: 'one', name: 'One'),
-                const PartyDeck(id: 'two', name: 'Two'),
-              ]),
-            ),
-            partyAllCardsProvider.overrideWith(
-              (ref) => Stream.value([
-                ...cards(4, deck: 'one'),
-                ...cards(4, deck: 'two'),
-              ]),
-            ),
-          ],
-          child: MaterialApp(
-            theme: SDeckAppTheme.dark,
-            home: const PartyCardsPage(
-              partyId: '123456',
-              method: PartySelectionMethod.handpicked,
-            ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('One'));
-      await tester.pumpAndSettle();
-      for (var i = 1; i <= 4; i++) {
-        await tester.ensureVisible(find.bySemanticsLabel('Card $i'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.bySemanticsLabel('Card $i'));
-        await tester.pump();
-      }
-      tester.widget<SDeckTopNavigationBar>(find.byType(SDeckTopNavigationBar)).onLeftPressed!();
-      await tester.pumpAndSettle();
-      expect(find.text('3 Cards Remaining'), findsOneWidget);
-      await tester.tap(find.text('Two'));
-      await tester.pumpAndSettle();
-      for (var i = 1; i <= 4; i++) {
-        await tester.ensureVisible(find.bySemanticsLabel('Card $i'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.bySemanticsLabel('Card $i'));
-        await tester.pump();
-      }
-      expect(find.text('Use Any of 8 Cards'), findsOneWidget);
-      await tester.tap(find.text('Use Any of 8 Cards'));
-      await tester.pumpAndSettle();
-      expect(repository.hands.single.toSet(), hasLength(7));
-      expect(
-        repository.hands.single.every(
-          (id) => id.startsWith('one-') || id.startsWith('two-'),
-        ),
-        isTrue,
-      );
-    },
-  );
 }

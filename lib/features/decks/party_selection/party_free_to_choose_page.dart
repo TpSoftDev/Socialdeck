@@ -212,6 +212,7 @@ class _PartyFreeToChoosePageState
           cards: cards,
           initialSelected: _selected,
           initialResolvedPaths: _resolvedPaths,
+          quickPics: title == 'Quick Pics',
         ),
       ),
     );

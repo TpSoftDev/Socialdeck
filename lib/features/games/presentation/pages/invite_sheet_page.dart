@@ -356,6 +356,11 @@ class _InviteSheetPageState extends State<InviteSheetPage>
           child: SDeckDialog(
             title: 'Wait!',
             description: 'Are you sure you want to leave?',
+            content: const SDeckVisualPlaceholder(
+              asset: SDeckPartyAssets.leaveGame,
+              fit: BoxFit.cover,
+              borderRadius: BorderRadius.zero,
+            ),
             showClose: false,
             dialogWidth: dialogWidth,
             secondaryButtonText: 'Back',
@@ -408,6 +413,10 @@ class _InviteSheetPageState extends State<InviteSheetPage>
                 ? 'Are you sure you want to disband your party? '
                 'This will kick everyone from your party.'
                 : 'Disband is unavailable. You must still be the host of an active party with a working connection.',
+            content: const SDeckVisualPlaceholder(
+              asset: SDeckPartyAssets.disbandGame,
+              borderRadius: BorderRadius.zero,
+            ),
             showClose: false,
             dialogWidth: dialogWidth,
             secondaryButtonText: 'Back',
@@ -536,7 +545,11 @@ class _InviteSheetPageState extends State<InviteSheetPage>
           child: SDeckDialog(
             title: 'Leave Party',
             description: 'Are you sure you want to leave your current party?',
-            showVisualPlaceholder: false,
+            content: const SDeckVisualPlaceholder(
+              asset: SDeckPartyAssets.leaveGame,
+              fit: BoxFit.cover,
+              borderRadius: BorderRadius.zero,
+            ),
             dialogWidth: dialogWidth,
             primaryButtonText: 'Leave',
             onPrimaryPressed: () => Navigator.of(dialogContext).pop(true),
@@ -745,6 +758,11 @@ class _InviteSheetPageState extends State<InviteSheetPage>
           child: SDeckDialog(
             title: 'Wait!',
             description: 'Are you sure you want to kick $username?',
+            content: const SDeckVisualPlaceholder(
+              asset: SDeckPartyAssets.kickPlayer,
+              fit: BoxFit.cover,
+              borderRadius: BorderRadius.zero,
+            ),
             showClose: false,
             dialogWidth: dialogWidth,
             secondaryButtonText: 'Back',
@@ -917,9 +935,6 @@ class _InviteSheetPageState extends State<InviteSheetPage>
                 children: [
                   //---------------- Game State ----------------//
                   _buildLobbyGameState(context),
-                  // The approved invite sheet already displays and copies the code.
-                  if (widget.live?.playing == true)
-                    const Text('Everyone is ready. The game has started.'),
 
                   //------------------- Players ------------------//
                   SDeckSectionHeader(
@@ -954,11 +969,15 @@ class _InviteSheetPageState extends State<InviteSheetPage>
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ),
-                    if (widget.live!.onRetryTopics != null)
-                      TextButton(
+                    if (widget.live!.onRetryTopics != null) ...[
+                      const SizedBox(height: SDeckSpace.gap8),
+                      SDeckOutlineButton(
+                        text: 'Retry setup',
+                        size: SDeckButtonSize.small,
+                        fullWidth: true,
                         onPressed: widget.live!.onRetryTopics,
-                        child: const Text('Retry setup'),
                       ),
+                    ],
                     const SizedBox(height: SDeckSpace.gap8),
                   ],
                   ConstrainedBox(
@@ -968,6 +987,13 @@ class _InviteSheetPageState extends State<InviteSheetPage>
                     child: SDeckImageTarget(
                     title: widget.live?.cardsTitle ?? 'Pick 7 Cards',
                     description: widget.live?.cardsDescription ?? 'Choose from one or many decks.',
+                    background: SDeckVisualPlaceholder(
+                      asset:
+                          widget.live?.cardsAsset ??
+                          SDeckPartyAssets.pickSevenCards,
+                      fit: BoxFit.cover,
+                      borderRadius: BorderRadius.zero,
+                    ),
                     // Preserve the team's size at normal text scale; allow content
                     // to grow only when accessibility text needs more room.
                     height: null,
@@ -1276,30 +1302,34 @@ class _PlayerSlot extends StatelessWidget {
         onTap: onTap,
         splashFactory: NoSplash.splashFactory,
         overlayColor: const WidgetStatePropertyAll<Color?>(Colors.transparent),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (ready) const Text('Ready'),
-            // TODO(party): swap for the Rive PlayerCard once rive is a dependency.
-            AspectRatio(
-              aspectRatio: 1,
-              child: SDeckVisualPlaceholder(
-                borderRadius: BorderRadius.circular(
-                  SDeckRadius.borderRadius999,
+        child: Semantics(
+          label: ready ? '$username, ready' : username,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Figma Ready - All (6071:21617 / 6087:8305): ready state is
+              // communicated via Rive PlayerCard brightness once Rive lands.
+              // TODO(party): swap for the Rive PlayerCard once rive is a dependency.
+              AspectRatio(
+                aspectRatio: 1,
+                child: SDeckVisualPlaceholder(
+                  borderRadius: BorderRadius.circular(
+                    SDeckRadius.borderRadius999,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: SDeckSpace.gap4),
-            Text(
-              username,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.footer.copyWith(
-                color: context.component.selectionTargetTitleText,
+              const SizedBox(height: SDeckSpace.gap4),
+              Text(
+                username,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.footer.copyWith(
+                  color: context.component.selectionTargetTitleText,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1503,6 +1533,10 @@ class PartyChangeNameDialogState extends State<PartyChangeNameDialog> {
         title: 'Change Name',
         showDescription: false,
         showVisualPlaceholder: true,
+        content: const SDeckVisualPlaceholder(
+          asset: SDeckPartyAssets.changeName,
+          borderRadius: BorderRadius.zero,
+        ),
         showClose: true,
         showInputSideIcons: false,
         dialogWidth: width,

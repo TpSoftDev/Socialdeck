@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Socialdeck — Prompt'd next phase implementation plan</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f2;color:#183445;font:17px/1.65 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:36px 22px}
+h1{font-size:36px;line-height:1.2;margin:10px 0}
+h2{font-size:24px;line-height:1.3}
+h3{font-size:19px}
+section{background:#fff;border:1px solid #dbe3df;border-radius:18px;padding:24px;margin:22px 0}
+.label{color:#367365;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:1px}
+.formula{background:#eaf5f0;padding:16px;border-radius:10px;font-weight:650}
+.notice{padding:16px 20px;background:#fff4dc;border-left:4px solid #d29524;border-radius:8px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:normal}
+td,th{text-align:left;padding:12px;border-bottom:1px solid #e1e7e4;vertical-align:top}
+th{background:#f0f5f2}
+.muted{color:#526870}
+.two,.three{display:grid;gap:12px}
+.two{grid-template-columns:1fr 1fr}
+.three{grid-template-columns:1fr 1fr 1fr}
+.card{padding:18px;background:#faf9f4;border-radius:12px}
+.card b{display:block;margin-bottom:4px}
+.step{display:grid;grid-template-columns:42px 1fr;gap:14px;margin:16px 0}
+.num{width:38px;height:38px;border-radius:50%;background:#163545;color:#fff;display:grid;place-items:center;font-weight:700}
+.step p{margin:0}
+pre{margin:0;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;background:#f7faf8;border-radius:12px;padding:14px 16px}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#f0f5f2;padding:2px 6px;border-radius:6px}
+li{margin:8px 0}
+footer{font-size:14px;color:#526870}
+@media(max-width:700px){
+  .two,.three{grid-template-columns:1fr}
+  main{padding:20px 12px}
+  section{padding:18px}
+  h1{font-size:29px}
+  td,th{padding:9px;font-size:15px}
+}
+@media print{
+  body{background:#fff}
+  main{padding:0}
+  section{break-inside:avoid}
+}
+</style></head>
+<body><main>
+<div class="label">Prompt’d · Next phase plan · Feature---Promptd</div>
+<h1>Non-host sync, Figma tutorial, round polish &amp; 4-device validation</h1>
+<p>This blueprint picks up right after the live <code>socialdeck-dev</code> Firebase integration on <code>Feature---Promptd</code>. Any engineer or agent can follow Phases 1–4 in strict order against the Figma <code>🌟 Polished</code> spec (<code>4008:1043</code>).</p>
+<p class="notice"><b>Approval gate &amp; scope.</b> No code changes, no deploys, and no commits are part of writing this plan. Implement one phase and one file at a time: explain the change, show the diff or deploy command for explicit approval, run <code>dart analyze</code> / tests, and verify before advancing. The <b>4-player backend minimum stays enforced</b>.</p>
+
+<section>
+<h2>0. Verified baseline on <code>socialdeck-dev</code></h2>
+<div class="scroll"><table><thead><tr><th>Area</th><th>Current live state</th></tr></thead><tbody>
+<tr><td><b>Cloud functions</b></td><td><code>startPromptdGame</code> and <code>closePromptdPick</code> deployed as v2 Node 22 callables in <code>us-central1</code> (<code>backend/promptd/firebase.cloud.json</code>), with <code>.env.socialdeck-dev</code> (<code>PROMPTD_ACCESS_MODE=signed-in</code>), emulator-only guards removed, and public Cloud Run invoker IAM (<code>roles/run.invoker</code> → <code>allUsers</code>) verified returning JSON <code>401 UNAUTHENTICATED</code>.</td></tr>
+<tr><td><b>Rules</b></td><td><code>firestore.rules</code> deployed for <code>promptdGames</code>, <code>matches</code>, and <code>roundResults</code>. <code>storage.rules</code> allows signed-in reads and owner writes on <code>partySessionsMedia/{partyId}/{userId}/{fileName}</code>.</td></tr>
+<tr><td><b>Flutter cloud path</b></td><td><code>LocalGameplay</code> gates removed from <code>local_gameplay.dart</code>, <code>party_lobby_page.dart</code>, <code>game_preparation_repository.dart</code>, <code>promptd_game_repository.dart</code>, and <code>promptd_game_provider.dart</code>. Plain <code>flutter run</code> connects directly to <code>socialdeck-dev</code>.</td></tr>
+<tr><td><b>Camera Roll fix</b></td><td>Native iOS <code>photo_manager</code> / <code>PHImageManager</code> <code>SIGSEGV</code> crash on "Allow Full Access" fixed in <code>camera_roll_page.dart</code> via an in-flight <code>_isCheckingPermission</code> guard and <code>_hasPhotoPermission</code> check on <code>_thumbnailFor</code>.</td></tr>
+<tr><td><b>4-device test bench</b></td><td>Verified on party <code>471993</code> with host <code>tpila@iastate.edu</code> + test accounts <code>test1@socialdeck-dev.test</code> through <code>test4@socialdeck-dev.test</code>, 28/28 real JPEG photos uploaded to Storage, 4/4 players ready with 7 cards, and 5/5 approved AI prompts saved in <code>aiSetup/current</code> + unexpired <code>promptdSessions</code>.</td></tr>
+</tbody></table></div>
+<p class="formula">Backend invariant: <code>game-start.mjs</code>, <code>matchups.mjs</code> (4–8 players), and <code>gameplay.mjs</code> (4, 6, 8) keep the 4-player minimum intact.</p>
+</section>
+
+<section>
+<h2>Phase 1 — Non-host navigation on Start Game</h2>
+<p>Right now only the host receives <code>gameId</code> from <code>startPromptdGame</code> and pushes <code>PromptdPlayPage</code>; the other 3 players remain on the lobby screen when <code>party.phase</code> flips to <code>playing</code>.</p>
+<div class="step"><span class="num">1</span><p><b>Write <code>activeGameId</code> on the party doc.</b> In <code>backend/promptd/functions/src/game-start.mjs</code>, update <code>parties/{partyId}</code> with <code>{ phase: 'playing', activeGameId: gameId, updatedAt: new Date(this.clock()) }</code> inside the <code>start()</code> transaction.</p></div>
+<div class="step"><span class="num">2</span><p><b>Allow <code>activeGameId</code> in Firestore rules.</b> Update <code>validParty(p)</code> in <code>firestore.rules</code> (and <code>firestore.gameplay-test.rules</code>) to permit optional string <code>activeGameId</code> in <code>p.keys().hasOnly(...)</code> so client Leave / Kick / Disband updates during <code>playing</code> do not hit <code>permission-denied</code>, while keeping <code>activeGameId</code> server-written only.</p></div>
+<div class="step"><span class="num">3</span><p><b>Expose <code>activeGameId</code> in Party domain &amp; mapper.</b> Add optional <code>String? activeGameId</code> to <code>Party</code> in <code>party_models.dart</code> and read it in <code>PartyFirestoreMapper.fromMap</code> (do not write it from client <code>toMap</code>).</p></div>
+<div class="step"><span class="num">4</span><p><b>Auto-push <code>PromptdPlayPage</code> for all members.</b> In <code>party_lobby_page.dart</code>, extract <code>_openGameplay(String gameId)</code> and trigger it once for both host and non-host members whenever <code>party.game?.id == 'promptd' &amp;&amp; party.phase == PartyPhase.playing &amp;&amp; party.activeGameId != null</code> (with host fallback to <code>_startGameplay</code> only if <code>activeGameId</code> is absent).</p></div>
+<p class="muted"><b>Exit criteria:</b> <code>game-start.test.mjs</code> asserts <code>activeGameId</code>, rules test verifies Leave/Disband succeeds with <code>activeGameId</code> present, <code>dart analyze</code> clean, and all 4 simulators enter <code>PromptdPlayPage</code> together on Start.</p>
+</section>
+
+<section>
+<h2>Phase 2 — Host tutorial toggle &amp; synchronized <code>Skip #/N</code> tutorial</h2>
+<p>Per Figma <code>Party - I'm Ready (Host)</code> (<code>8057:38948</code>), <code>Introduction - No Tutorial</code> (<code>8057:38949</code>), and <code>Introduction and Tutorial</code> (<code>8057:38950</code>), the in-game tutorial is <b>party-wide and host-controlled</b> — everyone sees the same path together so players never desync.</p>
+<div class="two">
+  <div class="card"><b>Tutorial OFF (default)</b>All players see the short fade intro (<code>Fade</code> → <code>Socialdeck presents...</code> → Prompt’d sticker) and go straight into Round 1 Introduction. <code>promptdGames/{gameId}</code> starts in <code>phase: 'picking'</code> with <code>pickEndsAt = now + 30s</code>.</div>
+  <div class="card"><b>Tutorial ON (40s synced)</b>All players play the same opening intro, then 6 timed rule slides with a 40s progress bar and top-right group-vote pill <code>Skip #/N</code>, ending on <code>Let's get prompting!</code>. <code>promptdGames/{gameId}</code> starts in <code>phase: 'tutorial'</code> with <code>tutorialEndsAt</code> and <code>tutorialSkipVotes</code>.</div>
+</div>
+
+<h3>The 6 Figma tutorial slides (reusing <code>IntroductionTutorialPhaseView</code>)</h3>
+<ol>
+  <li><b>Here are the rules...</b> — Quickly summarized.</li>
+  <li><b>You get a prompt.</b> — You get a bit of time to read it.</li>
+  <li><b>Match it with a card.</b> — Place a card in the middle before time runs out.</li>
+  <li><b>Vote for your favorites.</b> — Support other players in their battles or be penalized.</li>
+  <li><b>Climb the leaderboard.</b> — Grow in points and see how you stand amongst your peers.</li>
+  <li><b>Final Tournament</b> — Play in a bracket tournament against everyone and earn double points.</li>
+</ol>
+<p class="muted">Final beat: full progress bar + <b>"Let's get prompting!"</b> before fading into Round 1 Introduction.</p>
+
+<h3>Implementation steps</h3>
+<div class="step"><span class="num">1</span><p><b>Store host toggle without resetting cards.</b> Add host-editable <code>tutorialEnabled</code> (<code>bool</code>, default <code>false</code>) on <code>parties/{partyId}</code>, allow host toggle in <code>firestore.rules</code> during <code>lobby</code> without bumping <code>revision</code>, and wire <code>ReadyPhaseView</code>’s <code>In-Game Tutorial?</code> switch.</p></div>
+<div class="step"><span class="num">2</span><p><b>Store tutorial state &amp; skip votes on <code>promptdGames/{gameId}</code>.</b> Copy <code>tutorialEnabled</code> in <code>start()</code>. When ON, set <code>phase: 'tutorial'</code>, <code>tutorialStartedAt</code>, <code>tutorialEndsAt</code> (~<code>now + 44s</code>), and <code>tutorialSkipVotes: {}</code>. Allow each player in <code>firestore.rules</code> to set only <code>tutorialSkipVotes.{uid} = true</code> while <code>phase == 'tutorial'</code>.</p></div>
+<div class="step"><span class="num">3</span><p><b>Server transition to <code>picking</code>.</b> Add transactional <code>closePromptdTutorial</code> callable (with public Cloud Run invoker IAM): flips <code>tutorial</code> → <code>picking</code> and stamps fresh <code>pickEndsAt = now + 26s</code> once skip votes reach threshold (confirm unanimous <code>N/N</code> vs majority with design) or <code>tutorialEndsAt</code> expires.</p></div>
+<div class="step"><span class="num">4</span><p><b>Wire <code>PromptdPlayPage</code> &amp; reconnect safety.</b> Render <code>IntroductionTutorialPhaseView</code> synced to <code>tutorialEndsAt</code> with live <code>Skip #/N</code> counts. Reopening mid-tutorial jumps to the current slide from <code>tutorialEndsAt</code>; reopening during <code>picking</code> or <code>voting</code> skips the tutorial completely.</p></div>
+</section>
+
+<section>
+<h2>Phase 3 — Round 1–3 intros, Selecting Card, Waiting layouts &amp; Voting Intro</h2>
+<p>Align every screen between Tutorial/Intro and Voting with Figma <code>🌟 Polished</code> and verify all interactive edge cases:</p>
+<div class="scroll"><table><thead><tr><th>Figma section</th><th>Screen &amp; copy</th><th>What to verify / wire</th></tr></thead><tbody>
+<tr><td><code>Round 1–3 Introduction</code><br><span class="muted">8057:38951 / 39030 / 39031</span></td><td>Round Announcement → Opponent Announcement</td><td>R1: <i>"You have 20 seconds to choose and place your card."</i> R2: <i>"Another chance to enter the lead."</i> R3: <i>"Earn double points in a bracket tournament. Make it count!"</i> + <i>"You are up against..."</i> opponent(s) / <i>"Everyone"</i>.</td></tr>
+<tr><td><code>Selecting Card</code><br><span class="muted">8057:39085</span></td><td>Prompt Reveal → Choose Card</td><td>Show Prompt Reveal beat before the 20s <code>cardListSheet</code> hand of 7 real Firebase Storage cards appears.</td></tr>
+<tr><td><code>Put Card Back</code><br><span class="muted">8057:39086</span></td><td>Drag up and release back to hand</td><td>Verify dragging back cancels placement cleanly with zero Firestore pick writes.</td></tr>
+<tr><td><code>Run Out of Time</code><br><span class="muted">8057:39087</span></td><td>Choose Card → <code>Time's Up!</code></td><td>When <code>pickEndsAt</code> reaches 0 with no pick, fade into clock + <code>Time's Up!</code>, invoke <code>closePickIfReady</code>, and hand off on <code>phase == 'voting'</code>.</td></tr>
+<tr><td><code>Waiting (Free vs Plus)</code><br><span class="muted">8057:39192 / 39193</span></td><td>Post Card Selection → <code>Time's Up!</code></td><td>Drive layout from <code>users/{uid}.isSocialdeckPlus</code>: compact bottom <code>imageTarget</code> for Free; half-height art + taller <code>largeImageTarget</code> for Socialdeck+.</td></tr>
+<tr><td><code>Voting Introduction</code><br><span class="muted">8057:39197</span></td><td>Fade → <code>Voting Time!</code></td><td><i>"Voting Time!"</i> / <i>"Choose your favorite submission for each prompt."</i> fading smoothly into match reveal.</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>Phase 4 — Placeholder prompts &amp; 4-device live validation on <code>socialdeck-dev</code></h2>
+<p>Because Ibrahim’s cloud prompt worker is not deployed yet, <code>matches/{matchId}.promptId</code> remains empty. Display a clean placeholder (<b><code>Prompt 1</code></b> / <b><code>Prompt 2</code></b> by match index, or <b><code>—</code></b>) whenever <code>promptId</code> is empty, while automatically rendering real prompt text once the worker populates it.</p>
+
+<h3>Live 4-device validation matrix (<code>SOCIALDECK_LOCAL_GAMEPLAY</code> off)</h3>
+<div class="three">
+  <div class="card"><b>1. Sync &amp; tutorial paths</b>Host taps Start → all 4 devices enter together. Verify Tutorial OFF, Tutorial ON full 40s countdown, and <code>Skip #/4</code> group vote advancing all 4 devices in lockstep.</div>
+  <div class="card"><b>2. Real photos &amp; matching</b>Confirm all 4 players see their 7 uploaded Storage photos on Selecting Card and see each other’s real JPEGs on Reveal and Voting across disjoint matches <code>r1m1</code> &amp; <code>r1m2</code>.</div>
+  <div class="card"><b>3. Edge cases &amp; cleanup</b>Verify Put Card Back, early pick → Free vs Plus Waiting → early <code>closePromptdPick</code>, empty-slot <code>Time's Up!</code>, mid-round kill/reopen, and post-game Leave/Disband under <code>firestore.rules</code>.</div>
+</div>
+</section>
+
+<section>
+<h2>Out of scope (deferred after Phase 4)</h2>
+<ul>
+  <li><b>Ibrahim’s cloud prompt worker:</b> Real AI prompt generation into <code>matches/{matchId}</code> and 5/7-player odd-roster support in <code>gameplay.mjs</code>.</li>
+  <li><b>Vote persistence &amp; scoring:</b> Persisting votes to Firestore, server tallying (<code>finalizedVotes</code>, <code>roundResults</code>), and <code>backend/leaderboards</code> scoring.</li>
+  <li><b>Multi-round progression &amp; Final Tournament:</b> Advancing <code>currentRound</code> from Round 1 → 2 → 3 and Round 3 bracket mechanics.</li>
+  <li><b>Universal Edge Cases (<code>8057:39088</code>):</b> Host pause/resume game, mid-game player leave/rejoin toasts, and host-left-game party return.</li>
+</ul>
+</section>
+
+<footer>
+  <p>Companion Markdown plan: <code>docs/plans/PROMPTD_NEXT_PHASE_PLAN.md</code>. Previous milestones: <code>docs/plans/PROMPTD_MATCHUP_IMPLEMENTATION.md</code> and <code>docs/plans/firebase-integration.md</code>.</p>
+</footer>
+</main></body></html>

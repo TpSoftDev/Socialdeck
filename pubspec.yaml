@@ -65,6 +65,7 @@ flutter:
     - assets/icons/misc/
     # Background Patterns
     - assets/backgrounds/
+    - assets/Shared/
     # Fonts
     - assets/fonts/
     # Splash Screen
@@ -73,6 +74,11 @@ flutter:
     - assets/characters/wave_pose/
     # Photos
     - assets/Photos/
+    # Themed LM/DM Feature Assets
+    - assets/Party/
+    - assets/Promptd/
+    - assets/Decks/
+    - assets/Social/
 
 
   #-------------------- FONTS -----------------------#

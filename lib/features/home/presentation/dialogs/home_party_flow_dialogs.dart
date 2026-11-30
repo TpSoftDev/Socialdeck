@@ -62,6 +62,11 @@ class HomePartyFlowDialogs {
           child: SDeckDialog(
             title: 'Leave Party',
             description: 'Are you sure you want to leave your current party?',
+            content: const SDeckVisualPlaceholder(
+              asset: SDeckPartyAssets.leaveGame,
+              fit: BoxFit.cover,
+              borderRadius: BorderRadius.zero,
+            ),
             secondaryButtonText: canDisband ? 'Leave' : null,
             onSecondaryPressed: () {
               if (Navigator.of(dialogContext).canPop()) {

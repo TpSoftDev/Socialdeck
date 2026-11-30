@@ -75,12 +75,13 @@ class HomeInPartyPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
-                    SDeckSelectionTargetCard(
-                      title: partyTitle,
-                      description: partySubtitle,
-                      backgroundAssetPath:
-                          SDeckIcon.checkeredBackground,
-                      onTap: () {},
+                    const SDeckSelectionTargetCard(
+                      title: 'Your Party',
+                      description: "Prompt'd",
+                      background: SDeckVisualPlaceholder(
+                        borderRadius: BorderRadius.zero,
+                      ),
+                      onTap: null,
                     ),
                     const SizedBox(height: SDeckSpace.gap8),
                     Expanded(
@@ -94,8 +95,9 @@ class HomeInPartyPage extends StatelessWidget {
                             totalSegments: 3,
                             currentIndex: 0,
                             height: constraints.maxHeight,
-                            backgroundAssetPath:
-                                SDeckIcon.checkeredBackground,
+                            background: const SDeckVisualPlaceholder(
+                              borderRadius: BorderRadius.zero,
+                            ),
                             onPrevious: () {},
                             onNext: () {},
                           );

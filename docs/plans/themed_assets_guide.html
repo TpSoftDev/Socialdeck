@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Socialdeck Front-End Guide — LM/DM Themed Asset Architecture</title>
+  <style>
+    :root {
+      --bg: #fdfbf5;
+      --surface: #ffffff;
+      --surface-alt: #f4f2ec;
+      --border: #e2dfd7;
+      --text: #1f1f1f;
+      --text-muted: #5e5e5e;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --warm: #d97706;
+      --warm-soft: #fffbeb;
+      --cool: #2563eb;
+      --cool-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --success: #16a34a;
+      --success-soft: #f0fdf4;
+      --code-bg: #161b22;
+      --code-text: #e6edf3;
+      --inline-code-bg: #efede6;
+      --shadow: 0 1px 3px rgba(16, 24, 34, 0.06);
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #101822;
+      --surface: #16202c;
+      --surface-alt: #1d2a3a;
+      --border: #2a394c;
+      --text: #f5f5f5;
+      --text-muted: #b8c4d4;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --warm: #fbbf24;
+      --warm-soft: rgba(251, 191, 36, 0.14);
+      --cool: #60a5fa;
+      --cool-soft: rgba(96, 165, 250, 0.14);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+      --success: #4ade80;
+      --success-soft: rgba(74, 222, 128, 0.14);
+      --code-bg: #0b1119;
+      --code-text: #e6edf3;
+      --inline-code-bg: #223042;
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.62;
+      font-size: 15px;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    .brand-badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      letter-spacing: 0.02em;
+    }
+    .theme-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .theme-btn:hover { opacity: 0.9; }
+
+    /* Layout */
+    .layout {
+      max-width: 1200px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      gap: 32px;
+      padding: 28px 24px 64px;
+    }
+    aside {
+      position: sticky;
+      top: 72px;
+      align-self: start;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    aside h2 {
+      margin: 0 0 10px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+    }
+    aside nav a {
+      display: block;
+      padding: 6px 8px;
+      border-radius: 6px;
+      color: var(--text-muted);
+      text-decoration: none;
+      font-size: 13.5px;
+      font-weight: 500;
+    }
+    aside nav a:hover {
+      background: var(--surface-alt);
+      color: var(--text);
+    }
+
+    main { min-width: 0; }
+
+    header.hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow);
+    }
+    header.hero h1 {
+      margin: 0 0 8px;
+      font-size: 26px;
+      line-height: 1.25;
+    }
+    header.hero p {
+      margin: 0 0 16px;
+      color: var(--text-muted);
+      max-width: 72ch;
+    }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .pill {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 28px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow);
+      scroll-margin-top: 76px;
+    }
+    section.card h2 {
+      margin: 0 0 12px;
+      font-size: 20px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    section.card h3 {
+      margin: 22px 0 8px;
+      font-size: 15.5px;
+    }
+    p { margin: 0 0 12px; }
+    ul, ol { margin: 0 0 14px; padding-left: 22px; }
+    li { margin-bottom: 6px; }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.88em;
+      background: var(--inline-code-bg);
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+    pre {
+      margin: 10px 0 16px;
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 16px 18px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.55;
+      border: 1px solid var(--border);
+    }
+    pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+      font-size: inherit;
+    }
+
+    .callout {
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin: 14px 0;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+    }
+    .callout.info { background: var(--accent-soft); border-color: var(--accent); }
+    .callout.warn { background: var(--warm-soft); border-color: var(--warm); }
+    .callout.rule { background: var(--danger-soft); border-color: var(--danger); }
+    .callout strong { display: block; margin-bottom: 4px; }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin: 14px 0 18px;
+    }
+    .mini-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .mini-card .eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .mini-card h4 { margin: 0 0 6px; font-size: 15px; }
+    .mini-card p { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+
+    .table-wrap { overflow-x: auto; margin: 12px 0 16px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    tr:last-child td { border-bottom: none; }
+
+    .tag {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .tag.lm { background: var(--warm-soft); color: var(--warm); }
+    .tag.dm { background: var(--cool-soft); color: var(--cool); }
+    .tag.shared { background: var(--success-soft); color: var(--success); }
+    .tag.quirk { background: var(--danger-soft); color: var(--danger); }
+
+    .diagram-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      margin: 14px 0 18px;
+      overflow-x: auto;
+    }
+    .diagram-box svg {
+      display: block;
+      width: 100%;
+      max-width: 820px;
+      height: auto;
+      margin: 0 auto;
+    }
+
+    .phase-list {
+      list-style: none;
+      padding-left: 0;
+    }
+    .phase-list li {
+      position: relative;
+      padding-left: 26px;
+      margin-bottom: 8px;
+    }
+    .phase-list li::before {
+      content: "☐";
+      position: absolute;
+      left: 2px;
+      top: 0;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .phase-list li.done::before {
+      content: "☑";
+      color: var(--success);
+    }
+    .phase-head {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 22px 0 8px;
+    }
+    .phase-head h3 {
+      margin: 0;
+    }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { position: static; }
+      .grid-3 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <span>Socialdeck Design System</span>
+      <span class="brand-badge">Front-End Engineering Guide</span>
+    </div>
+    <button class="theme-btn" id="themeToggle" type="button">Preview Dark Mode</button>
+  </div>
+
+  <div class="layout">
+    <aside>
+      <h2>Contents</h2>
+      <nav>
+        <a href="#overview">1. Architecture Overview</a>
+        <a href="#api">2. Core API Reference</a>
+        <a href="#usage">3. Usage Patterns</a>
+        <a href="#shared-rule">4. Shared-Asset Rule</a>
+        <a href="#party-registry">5. Party Registry (33 Artworks)</a>
+        <a href="#quirks">6. Filename Quirks</a>
+        <a href="#new-module">7. New-Module Adoption</a>
+        <a href="#guardrails">8. Guardrail Unit Test</a>
+        <a href="#plan">9. Implementation Plan</a>
+      </nav>
+    </aside>
+
+    <main>
+      <header class="hero">
+        <h1>LM / DM Themed Asset Architecture</h1>
+        <p>
+          Front-end engineering guide for replacing checkered placeholders with Light Mode
+          (<code>LM</code>) and Dark Mode (<code>DM</code>) PNGs across Party, Prompt'd, Decks,
+          Social, Onboarding, and future modules.
+        </p>
+        <div class="meta-row">
+          <span class="pill">Audience: Front-End Engineers</span>
+          <span class="pill">Theme Pipeline: ThemeMode.system</span>
+          <span class="pill">Status: Phases 1 &amp; 2 Complete (Party Wired)</span>
+          <span class="pill">Markdown Twin: docs/plans/THEMED_ASSETS_GUIDE.md</span>
+        </div>
+      </header>
+
+      <!-- 1. Architecture Overview -->
+      <section class="card" id="overview">
+        <h2>1. Architecture Overview</h2>
+        <p>
+          Socialdeck follows the OS appearance switcher via
+          <code>MaterialApp.router(themeMode: ThemeMode.system, theme: SDeckAppTheme.light, darkTheme: SDeckAppTheme.dark)</code>
+          in <code>lib/main.dart</code>. Because <code>SDeckAppTheme._buildTheme(brightness)</code> passes
+          <code>brightness: brightness</code> into <code>ThemeData</code>, any widget can reliably read
+          <code>Theme.of(context).brightness</code>.
+        </p>
+        <p>
+          Mirrored after the existing <code>SDeckIcon</code> + <code>SDeckIcons</code> pattern, themed raster
+          artwork is split into three small layers so core theme files never need to change when new
+          modules ship:
+        </p>
+
+        <div class="grid-3">
+          <div class="mini-card">
+            <div class="eyebrow">Layer 1 · Core Token</div>
+            <h4><code>SDeckThemedAsset</code></h4>
+            <p>Immutable value object holding <code>light</code> + optional <code>dark</code> path and resolving from <code>Brightness</code>.</p>
+          </div>
+          <div class="mini-card">
+            <div class="eyebrow">Layer 2 · Module Registry</div>
+            <h4><code>SDeck&lt;Module&gt;Assets</code></h4>
+            <p>Per-module static registry (e.g., <code>SDeckPartyAssets</code>, <code>SDeckPromptdAssets</code>) mapping token names to PNG paths.</p>
+          </div>
+          <div class="mini-card">
+            <div class="eyebrow">Layer 3 · Display Widget</div>
+            <h4><code>SDeckVisualPlaceholder</code></h4>
+            <p>Accepts an optional <code>asset</code> parameter; reads <code>Theme.of(context).brightness</code> or falls back to checkered background.</p>
+          </div>
+        </div>
+
+        <div class="diagram-box">
+          <svg viewBox="0 0 800 250" role="img" aria-label="Three-layer LM/DM asset flow diagram">
+            <defs>
+              <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="currentColor"></path>
+              </marker>
+            </defs>
+
+            <!-- Top brightness cue -->
+            <text x="640" y="18" text-anchor="middle" font-size="11.5" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" fill="var(--text-muted)">Theme.of(context).brightness</text>
+            <line x1="640" y1="26" x2="640" y2="52" stroke="var(--text-muted)" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arr)"></line>
+
+            <!-- Layer 1 -->
+            <rect x="20" y="56" width="210" height="74" rx="10" fill="var(--surface)" stroke="var(--text)" stroke-width="1.5"></rect>
+            <text x="34" y="75" font-size="11" font-weight="700" fill="var(--accent)">LAYER 1 · TOKEN</text>
+            <text x="125" y="98" text-anchor="middle" font-size="13.5" font-weight="600" font-family="ui-monospace, Menlo, monospace" fill="var(--text)">SDeckThemedAsset</text>
+            <text x="125" y="117" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">light, dark?, resolve()</text>
+
+            <!-- Arrow 1 -> 2 -->
+            <line x1="230" y1="93" x2="274" y2="93" stroke="var(--text)" stroke-width="1.5" marker-end="url(#arr)"></line>
+
+            <!-- Layer 2 -->
+            <rect x="278" y="56" width="222" height="74" rx="10" fill="var(--surface)" stroke="var(--text)" stroke-width="1.5"></rect>
+            <text x="292" y="75" font-size="11" font-weight="700" fill="var(--accent)">LAYER 2 · REGISTRY</text>
+            <text x="389" y="98" text-anchor="middle" font-size="13.5" font-weight="600" font-family="ui-monospace, Menlo, monospace" fill="var(--text)">SDeckPartyAssets</text>
+            <text x="389" y="117" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">gameCode → LM / DM paths</text>
+
+            <!-- Arrow 2 -> 3 -->
+            <line x1="500" y1="93" x2="544" y2="93" stroke="var(--text)" stroke-width="1.5" marker-end="url(#arr)"></line>
+
+            <!-- Layer 3 -->
+            <rect x="548" y="56" width="232" height="74" rx="10" fill="var(--surface)" stroke="var(--text)" stroke-width="1.5"></rect>
+            <text x="562" y="75" font-size="11" font-weight="700" fill="var(--accent)">LAYER 3 · WIDGET</text>
+            <text x="664" y="98" text-anchor="middle" font-size="13" font-weight="600" font-family="ui-monospace, Menlo, monospace" fill="var(--text)">SDeckVisualPlaceholder</text>
+            <text x="664" y="117" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">asset: SDeckPartyAssets.gameCode</text>
+
+            <!-- Branches from Layer 3 -->
+            <path d="M 664 130 L 664 154 L 385 154 L 385 178" fill="none" stroke="var(--text)" stroke-width="1.5" marker-end="url(#arr)"></path>
+            <path d="M 664 130 L 664 154 L 590 154 L 590 178" fill="none" stroke="var(--text)" stroke-width="1.5" marker-end="url(#arr)"></path>
+            <path d="M 664 130 L 664 154 L 740 154 L 740 178" fill="none" stroke="var(--text-muted)" stroke-width="1.25" stroke-dasharray="4 3" marker-end="url(#arr)"></path>
+
+            <!-- Light Output -->
+            <rect x="292" y="182" width="186" height="54" rx="10" fill="var(--warm-soft)" stroke="var(--warm)" stroke-width="1.5"></rect>
+            <text x="385" y="202" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--warm)">Brightness.light</text>
+            <text x="385" y="221" text-anchor="middle" font-size="12" font-family="ui-monospace, Menlo, monospace" fill="var(--text)">Game Code LM.png</text>
+
+            <!-- Dark Output -->
+            <rect x="497" y="182" width="186" height="54" rx="10" fill="var(--cool-soft)" stroke="var(--cool)" stroke-width="1.5"></rect>
+            <text x="590" y="202" text-anchor="middle" font-size="11.5" font-weight="700" fill="var(--cool)">Brightness.dark</text>
+            <text x="590" y="221" text-anchor="middle" font-size="12" font-family="ui-monospace, Menlo, monospace" fill="var(--text)">Game Code DM.png</text>
+
+            <!-- Null fallback -->
+            <rect x="698" y="182" width="90" height="54" rx="10" fill="var(--surface)" stroke="var(--border)" stroke-width="1.5"></rect>
+            <text x="743" y="202" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text-muted)">asset == null</text>
+            <text x="743" y="221" text-anchor="middle" font-size="11" fill="var(--text-muted)">Checkered</text>
+          </svg>
+        </div>
+
+        <div class="callout info">
+          <strong>Why this instead of a <code>ThemeExtension</code> or string-suffix helper?</strong>
+          A <code>ThemeExtension</code> (<code>context.assets</code>) would couple every feature's 160+ illustrations into core <code>SDeckAppTheme</code> with meaningless <code>lerp()</code> boilerplate. A string-suffix helper (<code>"$base LM.png"</code>) breaks on irregular real filenames (<code>pickSevenCardsStaticLM.png</code>, shared <code>LM&amp;DM</code> files, and export typos). Typed registries keep feature art modular, compile-time safe, and easy to audit.
+        </div>
+      </section>
+
+      <!-- 2. Core API Reference -->
+      <section class="card" id="api">
+        <h2>2. Core API Reference</h2>
+
+        <h3>2.1 <code>SDeckThemedAsset</code></h3>
+        <p>Target path: <code>lib/design_system/tokens/assets/sdeck_themed_asset.dart</code> (re-exported from <code>lib/design_system/index.dart</code>).</p>
+<pre><code>import 'package:flutter/material.dart';
+
+class SDeckThemedAsset {
+  /// Standard pair with distinct Light Mode and Dark Mode PNGs.
+  const SDeckThemedAsset({
+    required this.light,
+    required String this.dark,
+  }) : isPendingDark = false;
+
+  /// Single artwork intentionally shared across both Light and Dark modes
+  /// (e.g., exports suffixed with `LM&amp;DM.png`).
+  const SDeckThemedAsset.shared(String path)
+      : light = path,
+        dark = null,
+        isPendingDark = false;
+
+  /// Temporary light-only entry when the Dark Mode export has not arrived yet.
+  /// Falls back to [light] while remaining searchable in asset audits.
+  const SDeckThemedAsset.pendingDark(String path)
+      : light = path,
+        dark = null,
+        isPendingDark = true;
+
+  final String light;
+  final String? dark;
+  final bool isPendingDark;
+
+  String resolve(Brightness brightness) =&gt;
+      brightness == Brightness.dark ? (dark ?? light) : light;
+
+  String resolveFor(BuildContext context) =&gt;
+      resolve(Theme.of(context).brightness);
+
+  List&lt;String&gt; get paths =&gt; dark == null ? [light] : [light, dark!];
+}</code></pre>
+
+        <h3>2.2 <code>SDeckVisualPlaceholder</code> (Backwards-Compatible Update)</h3>
+        <p>
+          Path: <code>lib/design_system/components/placeholders/sdeck_visual_placeholder.dart</code>.
+          All existing call sites without <code>asset</code> continue rendering the checkered placeholder until their artwork is ready.
+        </p>
+        <div class="callout info">
+          <strong>Default <code>BoxFit</code> is <code>BoxFit.contain</code> (not <code>cover</code>):</strong>
+          <code>SDeckVisualPlaceholder</code> defaults to <code>fit: BoxFit.contain</code> and <code>alignment: Alignment.center</code> so raster artwork is never silently cropped if a container's aspect ratio drifts from the PNG. Both <code>fit</code> and <code>alignment</code> remain overridable for full-bleed or right-anchored slots (e.g., <code>fit: BoxFit.cover, alignment: Alignment.centerRight</code> on target cards).
+        </div>
+<pre><code>class SDeckVisualPlaceholder extends StatelessWidget {
+  const SDeckVisualPlaceholder({
+    super.key,
+    this.width,
+    this.height,
+    this.borderRadius,
+    this.asset,
+    this.fit = BoxFit.contain,
+    this.alignment = Alignment.center,
+  });
+
+  final double? width;
+  final double? height;
+  final BorderRadius? borderRadius;
+
+  /// When null, displays the checkered placeholder.
+  /// When set, resolves LM or DM automatically from Theme.of(context).brightness.
+  final SDeckThemedAsset? asset;
+
+  /// Defaults to [BoxFit.contain] so images are never cropped unexpectedly.
+  final BoxFit fit;
+
+  /// Defaults to [Alignment.center]; override (e.g. [Alignment.centerRight])
+  /// for cards whose illustration sits flush on one side.
+  final AlignmentGeometry alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    final String assetPath =
+        asset?.resolveFor(context) ?? SDeckIcon.checkeredBackground;
+
+    return Container(
+      width: width ?? double.infinity,
+      height: height ?? double.infinity,
+      decoration: BoxDecoration(
+        borderRadius:
+            borderRadius ?? BorderRadius.circular(SDeckRadius.borderRadius16),
+        color: context.semantic.surfaceVariant,
+        image: DecorationImage(
+          image: AssetImage(assetPath),
+          fit: fit,
+          alignment: alignment,
+        ),
+      ),
+    );
+  }
+}</code></pre>
+      </section>
+
+      <!-- 3. Usage Patterns -->
+      <section class="card" id="usage">
+        <h2>3. Usage Patterns</h2>
+
+        <h3>Direct Placeholder Replacement</h3>
+<pre><code>// Invite Sheet — Game Code background (sdeck_friend_sheet.dart)
+Positioned.fill(
+  child: SDeckVisualPlaceholder(
+    asset: SDeckPartyAssets.gameCode,
+    borderRadius: radius,
+  ),
+)</code></pre>
+
+        <h3>Shared Scaffolds &amp; Responsive Hero Banners (<code>AspectRatio</code>, Never Fixed Height)</h3>
+        <p>
+          Custom AI Setup reuses <code>_PromptCustomSetupScaffold</code> across multiple steps
+          (<code>prompt_custom_setup_page.dart</code>). Always size full-width hero banners with
+          <code>AspectRatio</code>—never a hardcoded pixel height—so artwork scales cleanly from
+          iPhone SE (~86pt tall) through iPhone 16 Pro (92.5pt) up to iPad (184pt+) with zero cropping
+          or letterboxing:
+        </p>
+        <ul>
+          <li><strong>Steps 1–3 &amp; Keywords (<code>Playing With</code>, <code>Topics</code>, <code>How Far</code>):</strong> <code>AspectRatio(aspectRatio: 370 / 92.5)</code> (<strong>4:1</strong>, matching Figma v0.2 <code>Updated 10/27</code>).</li>
+          <li><strong>Step 5 &amp; Loading States (<code>Example Look</code>, <code>Generating</code>, <code>Finalizing</code>):</strong> <code>AspectRatio(aspectRatio: 370 / 185)</code> (<strong>2:1</strong>).</li>
+          <li><strong>Complete State (<code>Prompts Complete</code>):</strong> <code>AspectRatio(aspectRatio: 1)</code> (<strong>1:1</strong>).</li>
+        </ul>
+<pre><code>AspectRatio(
+  aspectRatio: heroAspectRatio, // 370 / 92.5 (4:1) for steps 1–3; 370 / 185 (2:1) for step 5
+  child: SDeckVisualPlaceholder(
+    asset: heroAsset,
+    fit: BoxFit.cover,
+  ),
+)</code></pre>
+
+        <h3>Dialogs (<code>SDeckDialog</code>, <code>SDeckInputDialog</code>, <code>SDeckStepDialog</code>)</h3>
+<pre><code>SDeckDialog(
+  title: 'Wait!',
+  description: 'Are you sure you want to disband your party? '
+      'This will kick everyone from your party.',
+  content: const SDeckVisualPlaceholder(
+    asset: SDeckPartyAssets.disbandGame,
+    borderRadius: BorderRadius.zero,
+  ),
+  ...
+)</code></pre>
+
+        <h3>Target Cards (<code>SDeckImageTarget</code>, <code>SDeckSelectionTargetCard</code>, <code>_PromptGameTarget</code>)</h3>
+        <p>
+          Horizontal selection cards (<code>Play Prompt'd</code> options, <code>Pick 7 Cards</code> sheet options,
+          Custom Setup spice cards, and the Game Library <code>Prompt'd</code> card) use wide backgrounds
+          (~5.24:1 for <code>imageTarget</code>, ~4.35:1 for <code>gameTarget</code>) whose illustration sits on the
+          right edge while the left side holds clean gradient space for text. Follow both rules on these cards:
+        </p>
+        <ul>
+          <li>
+            <strong>Use <code>fit: BoxFit.cover</code> + <code>alignment: Alignment.centerRight</code>:</strong>
+            anchors the right-side illustration flush to the card edge and trims only empty left gradient across all iPhone widths (SE through Pro Max).
+            <em>(Exception: full-bleed centered cards like the lobby <code>Pick 7 Cards</code> tile use default <code>Alignment.center</code> with <code>BoxFit.cover</code>.)</em>
+          </li>
+          <li>
+            <strong>Respect the built-in <code>maxWidth</code> cap for iPad / tablets:</strong>
+            <code>SDeckImageTarget</code> and <code>SDeckSelectionTargetCard</code> default to <code>maxWidth: 482.0</code>, and the Game Library card (<code>_PromptGameTarget</code>) caps at <code>435.0</code> via <code>LayoutBuilder</code> + <code>ConstrainedBox</code> (preserving parent height constraints). Without this cap, wide iPad viewports flip <code>BoxFit.cover</code> into width-matching mode and crop the top and bottom of right-side icons.
+          </li>
+        </ul>
+<pre><code>// Right-anchored card (e.g., Pick 7 Cards sheet, Play Prompt'd sheet, Spice cards)
+SDeckImageTarget(
+  title: 'Single Deck',
+  description: 'Handpick 7 cards from one deck.',
+  background: const SDeckVisualPlaceholder(
+    asset: SDeckPartyAssets.singleDeck,
+    fit: BoxFit.cover,
+    alignment: Alignment.centerRight,
+    borderRadius: BorderRadius.zero,
+  ),
+  onTap: onSingleDeck,
+)
+
+// Centered full-bleed card (e.g., Lobby Pick 7 Cards large tile)
+SDeckImageTarget(
+  title: 'Pick 7 Cards',
+  description: 'Choose from one or many decks.',
+  background: const SDeckVisualPlaceholder(
+    asset: SDeckPartyAssets.pickSevenCards,
+    fit: BoxFit.cover,
+    borderRadius: BorderRadius.zero,
+  ),
+  onTap: onPickCards,
+)</code></pre>
+
+        <h3><code>String? imagePath</code> Slots (<code>ReadyPhaseView</code>, <code>SDeckGameAdPopup</code>)</h3>
+<pre><code>ReadyPhaseView(
+  readyCount: readyCount,
+  playerCount: playerCount,
+  imagePath: SDeckPartyAssets.imReady.resolveFor(context),
+)</code></pre>
+      </section>
+
+      <!-- 4. Shared Asset Rule -->
+      <section class="card" id="shared-rule">
+        <h2>4. Shared-Asset Rule (Cross-Module Deduplication)</h2>
+        <div class="callout rule">
+          <strong>Rule: Never duplicate artwork across feature folders.</strong>
+          If an artwork is used by 2 or more modules, place one canonical copy in <code>assets/Shared/</code> and expose it from <code>SDeckSharedAssets</code>.
+        </div>
+        <p>
+          <strong>Immediate cleanup required:</strong> All <strong>12 <code>View Profile</code> banner PNGs</strong>
+          (6 colors × <code>LM</code>/<code>DM</code>) are currently duplicated identically in both
+          <code>assets/Party/</code> and <code>assets/Social/</code>:
+        </p>
+        <ul>
+          <li><code>Bright Coral View Profile LM/DM.png</code></li>
+          <li><code>Lavender View Profile LM/DM.png</code></li>
+          <li><code>Mint Green View Profile LM/DM.png</code></li>
+          <li><code>Sky Blue View Profile LM/DM.png</code></li>
+          <li><code>Tangerine View Profile LM/DM.png</code></li>
+          <li><code>Vibrant Yellow View Profile LM/DM.png</code></li>
+        </ul>
+        <p>
+          Move one copy into <code>assets/Shared/</code>, delete the duplicates from <code>assets/Party/</code> and
+          <code>assets/Social/</code>, and reference them through <code>SDeckSharedAssets</code>.
+        </p>
+      </section>
+
+      <!-- 5. Party Registry Map -->
+      <section class="card" id="party-registry">
+        <h2>5. <code>SDeckPartyAssets</code> Complete Registry Map (33 Artworks)</h2>
+        <p>
+          Verified against Figma (<code>Socialdeck - Party</code> → <code>↳ 🌟 Polished</code>):
+          <strong>27 Party-specific artworks + 6 shared <code>View Profile</code> banners = 33 unique artworks</strong>
+          (31 <code>LM</code>/<code>DM</code> pairs + 2 shared <code>LM&amp;DM</code> files = 64 PNGs).
+        </p>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Section</th>
+                <th>Token</th>
+                <th>Light / Dark Files</th>
+                <th>Type</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Lobby &amp; Invite</td>
+                <td><code>SDeckPartyAssets.gameCode</code></td>
+                <td><code>Game Code LM.png</code> / <code>Game Code DM.png</code></td>
+                <td><span class="tag lm">LM</span> <span class="tag dm">DM</span></td>
+              </tr>
+              <tr>
+                <td>Lobby &amp; Invite</td>
+                <td><code>SDeckPartyAssets.pickSevenCards</code></td>
+                <td><code>pickSevenCardsStaticLM.png</code> / <code>pickSevenCardsStaticDM.png</code></td>
+                <td><span class="tag quirk">No space</span></td>
+              </tr>
+              <tr>
+                <td>Lobby &amp; Invite</td>
+                <td><code>SDeckPartyAssets.imReady</code></td>
+                <td><code>Im Ready LM&amp;DM.png</code></td>
+                <td><span class="tag shared">.shared</span></td>
+              </tr>
+              <tr>
+                <td>Card Pick (Large)</td>
+                <td><code>singleDeckLarge</code>, <code>freeToChooseLarge</code>, <code>randomLarge</code></td>
+                <td><code>Single Deck Large</code>, <code>Free to Choose Large</code>, <code>Random Large</code> (<code>LM</code>/<code>DM</code>)</td>
+                <td><span class="tag lm">3 pairs</span></td>
+              </tr>
+              <tr>
+                <td>Card Pick (Sheet)</td>
+                <td><code>singleDeck</code>, <code>freeToChoose</code>, <code>random</code></td>
+                <td><code>Single Deck</code>, <code>Free to Choose</code>, <code>Random</code> (<code>LM</code>/<code>DM</code>)</td>
+                <td><span class="tag lm">3 pairs</span></td>
+              </tr>
+              <tr>
+                <td>Game Library</td>
+                <td><code>promptdPreview</code>, <code>gamesComingSoon</code></td>
+                <td><code>Prompt'd Preview</code>, <code>Games Coming Soon</code> (<code>LM</code>/<code>DM</code>)</td>
+                <td><span class="tag lm">2 pairs</span></td>
+              </tr>
+              <tr>
+                <td>Play Prompt'd Sheet</td>
+                <td><code>normalFunny</code>, <code>customAi</code></td>
+                <td><code>Normal Funny</code>, <code>Custom AI</code> (<code>LM</code>/<code>DM</code>)</td>
+                <td><span class="tag lm">2 pairs</span></td>
+              </tr>
+              <tr>
+                <td>Custom AI Heroes</td>
+                <td><code>playingWith</code>, <code>topics</code>, <code>howFar</code>, <code>exampleLook</code></td>
+                <td><code>Playing With</code>, <code>Topics</code>, <code>How Far</code>, <code>Example Look</code> (<code>LM</code>/<code>DM</code>)</td>
+                <td><span class="tag lm">4 pairs</span></td>
+              </tr>
+              <tr>
+                <td>Custom AI Spice</td>
+                <td><code>lightTakeSfw</code>, <code>normalTake</code>, <code>unhingedTakeNsfw</code></td>
+                <td><code>Light Take SFW</code>, <code>Normal Take</code>, <code>Unhinged Take NSFW</code> (<code>LM</code>/<code>DM</code>)</td>
+                <td><span class="tag lm">3 pairs</span></td>
+              </tr>
+              <tr>
+                <td>Custom AI Status</td>
+                <td><code>generatingPrompts</code>, <code>finalizing</code></td>
+                <td><code>Generating Prompts</code>, <code>Finalizing</code> (<code>LM</code>/<code>DM</code>)</td>
+                <td><span class="tag lm">2 pairs</span></td>
+              </tr>
+              <tr>
+                <td>Custom AI Status</td>
+                <td><code>promptsComplete</code></td>
+                <td><code>Prompts Complete LM&amp;DM.png</code></td>
+                <td><span class="tag shared">.shared</span></td>
+              </tr>
+              <tr>
+                <td>Dialogs</td>
+                <td><code>leaveGame</code>, <code>disbandGame</code>, <code>kickPlayer</code>, <code>changeName</code></td>
+                <td><code>Leave Game</code>, <code>Disband Game</code>, <code>Kick Player</code>, <code>Change Name</code> (<code>LM</code>/<code>DM</code>)</td>
+                <td><span class="tag lm">4 pairs</span></td>
+              </tr>
+              <tr>
+                <td>Profile Banners</td>
+                <td><code>SDeckPartyAssets.viewProfile*</code> (×6 colors; consolidate to <code>SDeckSharedAssets</code> in Phase 3)</td>
+                <td><code>{Bright Coral, Lavender, Mint Green, Sky Blue, Tangerine, Vibrant Yellow} View Profile LM/DM.png</code></td>
+                <td><span class="tag shared">Shared ×6</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size: 13px; color: var(--text-muted);">
+          Non-themed sample avatar PNGs in <code>assets/Party/</code> (<code>playerCard.png</code>, <code>playerCard-1.png</code>, <code>playerCard 1–6.png</code>, <code>playerCardLarge1–2.png</code>) are not themed UI illustrations and stay outside <code>SDeckPartyAssets</code>.
+        </p>
+
+        <h3>Open Items &amp; Known Gaps from Phase 2 (Party)</h3>
+        <p>
+          Four Party UI slots were intentionally left unwired or noted during Figma verification rather than guessing past missing product/component support:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Area</th>
+                <th>Current State / Mismatch</th>
+                <th>Follow-Up Needed</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>View Profile Banners (6 colors)</strong></td>
+                <td><code>SDeckProfileBottomSheet</code> does not expose a banner asset slot, and Party member models (<code>PartyLobbySeat</code> / <code>PartyMember</code>) do not yet store a profile color.</td>
+                <td>Add profile-color field to player models, add banner <code>asset</code> slot to <code>SDeckProfileBottomSheet</code>, and consolidate the 12 PNGs into <code>assets/Shared/</code>.</td>
+              </tr>
+              <tr>
+                <td><strong>Lobby Player Avatars</strong></td>
+                <td><code>_PlayerSeat</code> and mutual-friend thumbnails in <code>invite_sheet_page.dart</code> remain on <code>SDeckVisualPlaceholder</code>.</td>
+                <td>Wire to live user avatars once the Rive <code>PlayerCard</code> component lands.</td>
+              </tr>
+              <tr>
+                <td><strong>Pick 7 Cards Sheet (3rd Option)</strong></td>
+                <td>Figma specifies <strong>Random</strong> (<code>SDeckPartyAssets.random</code>), whereas <code>party_pick_cards_sheet.dart</code> currently implements <strong>Camera Roll</strong> (<code>PartyPickCardsMethod.cameraRoll</code>).</td>
+                <td>Align option with product/design; keep Camera Roll on default placeholder until Random is implemented or art is updated.</td>
+              </tr>
+              <tr>
+                <td><strong>Custom Setup Spice Card Labels</strong></td>
+                <td>Figma labels read <code>Chill (SFW)</code>, <code>Normal</code>, <code>Unhinged (NSFW)</code> while <code>prompt_custom_setup_page.dart</code> uses <code>Light (SFW)</code>, <code>Bold</code>, <code>Wild (NSFW)</code>.</td>
+                <td>Artwork is wired to the matching tiers, while existing copy was preserved to keep current widget tests passing. Update labels and tests together when copy is finalized.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 6. Filename Quirks -->
+      <section class="card" id="quirks">
+        <h2>6. Known Filename Quirks Across Asset Folders</h2>
+        <p>
+          Explicit registry entries protect call sites from filename differences, but normalize broken
+          exports before registering each module:
+        </p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Folder</th>
+                <th>Current File(s)</th>
+                <th>Issue</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>assets/Party/</code></td>
+                <td><code>pickSevenCardsStaticLM/DM.png</code></td>
+                <td>No space before <code>LM</code>/<code>DM</code></td>
+                <td>Works as-is in registry (or rename for uniform style)</td>
+              </tr>
+              <tr>
+                <td><code>assets/Party/</code></td>
+                <td><code>Kick Player.png</code></td>
+                <td>Exact duplicate of <code>Kick Player DM.png</code></td>
+                <td><span class="tag shared">Deleted</span> Removed in Phase 1</td>
+              </tr>
+              <tr>
+                <td><code>assets/Party/</code> &amp; <code>Social/</code></td>
+                <td>12 <code>* View Profile LM/DM.png</code></td>
+                <td>Duplicated across two folders</td>
+                <td>Consolidate into <code>assets/Shared/</code></td>
+              </tr>
+              <tr>
+                <td><code>assets/Decks/</code></td>
+                <td><code>Quick Pics LM-1.png</code></td>
+                <td>Dark Mode image misnamed <code>LM-1</code></td>
+                <td>Rename to <code>Quick Pics DM.png</code></td>
+              </tr>
+              <tr>
+                <td><code>assets/Promptd/</code></td>
+                <td><code>Leaderboards Final LM-1.png</code></td>
+                <td>Dark Mode image misnamed <code>LM-1</code></td>
+                <td>Rename to <code>Leaderboards Final DM.png</code></td>
+              </tr>
+              <tr>
+                <td><code>assets/Promptd/</code></td>
+                <td><code>Round 3 Tounament LM/DM.png</code></td>
+                <td>Typo (missing <code>r</code>)</td>
+                <td>Rename to <code>Round 3 Tournament LM/DM.png</code></td>
+              </tr>
+              <tr>
+                <td><code>assets/Promptd/</code></td>
+                <td><code>Leaderboards Round 1/2</code>, <code>Final Tournament Tutorial</code></td>
+                <td>No DM export yet</td>
+                <td>Register with <code>SDeckThemedAsset.pendingDark(...)</code></td>
+              </tr>
+              <tr>
+                <td><code>assets/Social/</code></td>
+                <td><code>Decline Friend DMpng.png</code></td>
+                <td>Missing dot before <code>png</code></td>
+                <td>Rename to <code>Decline Friend DM.png</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout warn">
+          <strong>Standard naming convention for all future Figma exports:</strong>
+          Use <code>&lt;Name&gt; LM.png</code> + <code>&lt;Name&gt; DM.png</code> for themed pairs, or
+          <code>&lt;Name&gt; LM&amp;DM.png</code> for shared assets.
+        </div>
+      </section>
+
+      <!-- 7. New Module Adoption -->
+      <section class="card" id="new-module">
+        <h2>7. Step-by-Step: Adopting in a New Module</h2>
+        <p>Follow these 6 steps to wire LM/DM assets in <strong>Prompt'd</strong>, <strong>Decks</strong>, <strong>Social</strong>, <strong>Onboarding</strong>, or any future game — with zero edits to <code>SDeckAppTheme</code>:</p>
+        <ol>
+          <li><strong>Audit &amp; normalize files</strong> in <code>assets/&lt;Module&gt;/</code> (visually confirm LM vs DM, remove duplicates, move cross-module art to <code>assets/Shared/</code>).</li>
+          <li><strong>Register the folder</strong> under <code>flutter.assets</code> in <code>pubspec.yaml</code>:
+<pre><code>flutter:
+  assets:
+    - assets/Shared/
+    - assets/Party/
+    - assets/Promptd/
+    - assets/Decks/
+    - assets/Social/</code></pre>
+          </li>
+          <li><strong>Create the registry file</strong> (e.g., <code>lib/design_system/tokens/assets/promptd_assets.dart</code>), grouped by Figma sections, and include <code>static const List&lt;SDeckThemedAsset&gt; all</code>.</li>
+          <li><strong>Export it</strong> from <code>lib/design_system/tokens/assets/index.dart</code>.</li>
+          <li><strong>Add <code>all</code> to the guardrail test</strong> (<code>test/design_system/themed_assets_test.dart</code>).</li>
+          <li><strong>Swap placeholders at call sites</strong> using <code>SDeckVisualPlaceholder(asset: SDeck&lt;Module&gt;Assets.&lt;token&gt;)</code> and verify both appearances via OS Light/Dark mode.</li>
+        </ol>
+
+        <h3>Note for Onboarding / Login / Welcome</h3>
+        <p>
+          Older Onboarding, Login, and Welcome screens bypass <code>SDeckVisualPlaceholder</code> using copy-pasted
+          <code>buildVisualPlaceholder(...)</code> methods (<code>welcome_page.dart</code>,
+          <code>introduce_profile_card.dart</code>, <code>unable_to_continue.dart</code>) and raw
+          <code>SDeckIcon.checkeredBackground</code> references (<code>sign_up_email.dart</code>,
+          <code>sign_up_password_page.dart</code>, <code>sign_up_confirm_password.dart</code>,
+          <code>enter_username_page.dart</code>, <code>invite_friends_page.dart</code>,
+          <code>profile_redirecting.dart</code>, <code>login_password_page.dart</code>,
+          <code>login_forgot_password_page.dart</code>). Replace those blocks with
+          <code>SDeckVisualPlaceholder</code> once so they accept themed tokens cleanly.
+        </p>
+      </section>
+
+      <!-- 8. Guardrail Unit Test -->
+      <section class="card" id="guardrails">
+        <h2>8. Guardrail Unit Test</h2>
+        <p>
+          Because Flutter validates asset paths only at runtime, add
+          <code>test/design_system/themed_assets_test.dart</code> to catch typos, missing
+          <code>pubspec.yaml</code> folders, and orphaned PNGs automatically:
+        </p>
+<pre><code>import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:socialdeck/design_system/index.dart';
+
+void main() {
+  group('SDeckThemedAsset integrity', () {
+    test('every registered asset path exists on disk', () {
+      const registries = &lt;SDeckThemedAsset&gt;[
+        ...SDeckSharedAssets.all,
+        ...SDeckPartyAssets.all,
+      ];
+      for (final asset in registries) {
+        for (final path in asset.paths) {
+          expect(
+            File(path).existsSync(),
+            isTrue,
+            reason: 'Missing asset on disk: $path',
+          );
+        }
+      }
+    });
+
+    test('resolve returns LM in light mode and DM (or fallback) in dark mode', () {
+      expect(SDeckPartyAssets.gameCode.resolve(Brightness.light), endsWith('LM.png'));
+      expect(SDeckPartyAssets.gameCode.resolve(Brightness.dark), endsWith('DM.png'));
+      expect(SDeckPartyAssets.imReady.resolve(Brightness.dark),
+          equals(SDeckPartyAssets.imReady.light));
+    });
+
+    test('no orphaned PNGs in registered themed folders', () {
+      // Compare all .png files in assets/Party and assets/Shared against
+      // registered token paths + explicit sample-avatar allowlist.
+    });
+  });
+}</code></pre>
+      </section>
+
+      <!-- 9. Phased Implementation Plan -->
+      <section class="card" id="plan">
+        <h2>9. Phased Rollout Plan</h2>
+
+        <div class="phase-head">
+          <h3>Phase 1 — Foundation, Core Tokens &amp; Guardrail Tests</h3>
+          <span class="tag shared">Complete</span>
+        </div>
+        <ul class="phase-list">
+          <li class="done">Fixed <code>SDeckAppTheme._buildTheme(brightness)</code> to pass <code>brightness: brightness</code> into <code>ThemeData</code>.</li>
+          <li class="done">Created <code>lib/design_system/tokens/assets/sdeck_themed_asset.dart</code>, <code>party_assets.dart</code> (all 33 Party artworks + <code>all</code> list), and barrel exports in <code>lib/design_system/tokens/index.dart</code>.</li>
+          <li class="done">Updated <code>SDeckVisualPlaceholder</code> with optional <code>asset</code>, default <code>fit: BoxFit.contain</code>, and <code>alignment: Alignment.center</code> (100% backwards-compatible).</li>
+          <li class="done">Registered <code>assets/Party/</code>, <code>assets/Promptd/</code>, <code>assets/Decks/</code>, and <code>assets/Social/</code> in <code>pubspec.yaml</code>, deleted duplicate <code>assets/Party/Kick Player.png</code>, and added <code>test/design_system/themed_assets_test.dart</code>.</li>
+        </ul>
+
+        <div class="phase-head">
+          <h3>Phase 2 — Party Figma Wiring &amp; Responsive Card Fixes</h3>
+          <span class="tag shared">Complete</span>
+        </div>
+        <ul class="phase-list">
+          <li class="done">Walked <code>Socialdeck - Party</code> (<code>↳ 🌟 Polished</code>, v0.2) section by section and wired all verified Party slots across Invite Sheet, Lobby Cards &amp; Pick 7 Cards sheet, Ready View, Kick/Leave/Disband/Change Name dialogs, Game Library, Play Prompt'd sheet, and Custom AI Setup steps &amp; status screens.</li>
+          <li class="done">Updated Custom Setup steps 1–3 (and keywords) hero banners to responsive <code>AspectRatio(370 / 92.5)</code> (4:1), keeping 2:1 for Step 5 / Generating / Finalizing and 1:1 for Complete.</li>
+          <li class="done">Applied <code>BoxFit.cover</code> + <code>Alignment.centerRight</code> and responsive <code>maxWidth</code> caps (<code>482pt</code> on <code>SDeckImageTarget</code> / <code>SDeckSelectionTargetCard</code>, <code>435pt</code> on <code>_PromptGameTarget</code>) to prevent iPad vertical cropping.</li>
+          <li class="done">Documented the 4 open Party items (View Profile banners, Rive <code>PlayerCard</code> avatars, Camera Roll vs. Random, spice card copy) in Section 5.</li>
+        </ul>
+
+        <div class="phase-head">
+          <h3>Phase 3 — Remaining Module Registries &amp; Screen Wiring (Prompt'd, Decks, Social)</h3>
+          <span class="tag lm">Front-End Team · Next</span>
+        </div>
+        <ul class="phase-list">
+          <li><strong>Cross-module cleanup:</strong> Move the 12 duplicated <code>View Profile</code> PNGs into <code>assets/Shared/</code> (register in <code>pubspec.yaml</code> and <code>SDeckSharedAssets</code>) and normalize misnamed exports (<code>Quick Pics LM-1</code>, <code>Leaderboards Final LM-1</code>, <code>Round 3 Tounament</code>, <code>Decline Friend DMpng</code>).</li>
+          <li><strong>Prompt'd:</strong> Create <code>SDeckPromptdAssets</code> (using <code>.pendingDark(...)</code> where DM exports are pending), add <code>all</code> to <code>themed_assets_test.dart</code>, and wire match intro, tutorials, rounds, voting, standings, and conclusion against Figma.</li>
+          <li><strong>Decks:</strong> Create <code>SDeckDecksAssets</code>, add to <code>themed_assets_test.dart</code>, and wire Decks home, empty states, and Quick Pics against Figma.</li>
+          <li><strong>Social:</strong> Create <code>SDeckSocialAssets</code>, add to <code>themed_assets_test.dart</code>, and wire Find Friends, Inbox, and Decline Friend dialogs against Figma.</li>
+        </ul>
+
+        <div class="phase-head">
+          <h3>Phase 4 — Onboarding Cleanup, Dialog Fallbacks &amp; Future Modules</h3>
+          <span class="tag lm">Front-End Team · Remaining</span>
+        </div>
+        <ul class="phase-list">
+          <li>Replace hardcoded <code>Color(0xFFD3D3D3)</code> fallback blocks in <code>SDeckDialog</code>, <code>SDeckStepDialog</code>, and <code>SDeckInputDialog</code> with <code>const SDeckVisualPlaceholder(borderRadius: BorderRadius.zero)</code>.</li>
+          <li>Replace copy-pasted <code>buildVisualPlaceholder(...)</code> helpers and raw <code>SDeckIcon.checkeredBackground</code> references across Onboarding, Login, Welcome, and Home screens with <code>SDeckVisualPlaceholder</code>.</li>
+          <li>Close out the 4 open Party items once profile-color fields, <code>SDeckProfileBottomSheet</code> banner support, Rive <code>PlayerCard</code>, and Pick 7 Cards / spice-label decisions land.</li>
+          <li>Add registries for Onboarding and any future game modules using the 6-step adoption workflow in Section 7.</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const root = document.documentElement;
+      const btn = document.getElementById('themeToggle');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        root.setAttribute('data-theme', next);
+        btn.textContent = next === 'dark' ? 'Preview Light Mode' : 'Preview Dark Mode';
+      });
+    })();
+  </script>
+</body>
+</html>

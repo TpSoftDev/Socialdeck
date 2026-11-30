@@ -38,6 +38,7 @@ class _CameraRollPageState extends State<CameraRollPage>
 
   //*************************** Loading ***************************************//
   bool _hasPhotoPermission = false;
+  bool _isCheckingPermission = false;
   bool _isLoadingPhotos = true;
   bool _isLoadingMore = false;
   bool _hasMorePhotos = true;
@@ -84,7 +85,9 @@ class _CameraRollPageState extends State<CameraRollPage>
   // Coming back from Settings may have changed Photos to Selected Photos.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !_hasPhotoPermission) {
+    if (state == AppLifecycleState.resumed &&
+        !_hasPhotoPermission &&
+        !_isCheckingPermission) {
       _ensurePhotoPermission();
     }
   }
@@ -277,6 +280,7 @@ class _CameraRollPageState extends State<CameraRollPage>
   //*************************** Photos ****************************************//
   // Reuse one thumbnail future per photo so selection rebuilds stay smooth.
   Future<Uint8List?> _thumbnailFor(AssetEntity photo) {
+    if (!_hasPhotoPermission) return Future.value(null);
     return _thumbnails.putIfAbsent(
       photo.id,
       () => photo.thumbnailDataWithSize(const ThumbnailSize(300, 300)),
@@ -288,41 +292,47 @@ class _CameraRollPageState extends State<CameraRollPage>
   // Once a choice is saved, iOS will not show the prompt again, so the button
   // opens Settings instead of asking a second time.
   Future<void> _ensurePhotoPermission({bool fromButton = false}) async {
+    if (_isCheckingPermission) return;
+    _isCheckingPermission = true;
     setState(() => _isLoadingPhotos = true);
 
-    var state = await PhotoManager.getPermissionState(
-      requestOption: const PermissionRequestOption(),
-    );
+    try {
+      var state = await PhotoManager.getPermissionState(
+        requestOption: const PermissionRequestOption(),
+      );
 
-    final alreadyAnswered =
-        !state.hasAccess && state != PermissionState.notDetermined;
+      final alreadyAnswered =
+          !state.hasAccess && state != PermissionState.notDetermined;
 
-    if (alreadyAnswered) {
+      if (alreadyAnswered) {
+        if (!mounted) return;
+        setState(() {
+          _hasPhotoPermission = false;
+          _isLoadingPhotos = false;
+        });
+        if (fromButton) await PhotoManager.openSetting();
+        return;
+      }
+
+      if (!state.hasAccess) {
+        state = await PhotoManager.requestPermissionExtend();
+      }
+
       if (!mounted) return;
-      setState(() {
-        _hasPhotoPermission = false;
-        _isLoadingPhotos = false;
-      });
-      if (fromButton) await PhotoManager.openSetting();
-      return;
+
+      if (!state.hasAccess) {
+        setState(() {
+          _hasPhotoPermission = false;
+          _isLoadingPhotos = false;
+        });
+        return;
+      }
+
+      setState(() => _hasPhotoPermission = true);
+      await _loadAlbums();
+    } finally {
+      _isCheckingPermission = false;
     }
-
-    if (!state.hasAccess) {
-      state = await PhotoManager.requestPermissionExtend();
-    }
-
-    if (!mounted) return;
-
-    if (!state.hasAccess) {
-      setState(() {
-        _hasPhotoPermission = false;
-        _isLoadingPhotos = false;
-      });
-      return;
-    }
-
-    setState(() => _hasPhotoPermission = true);
-    await _loadAlbums();
   }
 
   // Album names become the shelf tabs. The first album opens by default.

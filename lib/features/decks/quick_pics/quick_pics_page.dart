@@ -253,13 +253,6 @@ class _QuickPicsPageState extends ConsumerState<QuickPicsPage> {
       context: context,
       title: 'Add Cards',
       buttons: [
-        //-------------------- Shuffle Search Target -------------------------//
-        SDeckImageTarget(
-          title: 'Shuffle Search',
-          description: 'Select from 16 random photos',
-          onTap: () {},
-        ),
-
         //-------------------- Camera Roll Button ---------------------------//
         SDeckSolidButton(
           text: 'Camera Roll',

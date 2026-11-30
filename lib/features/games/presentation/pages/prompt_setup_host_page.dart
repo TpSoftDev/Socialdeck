@@ -93,6 +93,7 @@ class _PromptSetupHostState extends ConsumerState<PromptSetupHostPage> {
         _PromptPlayOption(
           title: 'Normal',
           description: 'Quick and easy setup.',
+          asset: SDeckPartyAssets.normalFunny,
           onTap: () {
             if (!widget.live) _setAIUse(false);
             Navigator.of(context, rootNavigator: true).pop();
@@ -103,6 +104,7 @@ class _PromptSetupHostState extends ConsumerState<PromptSetupHostPage> {
         _PromptPlayOption(
           title: 'Custom AI',
           description: 'Generate custom prompts based on inputs.',
+          asset: SDeckPartyAssets.customAi,
           // IA: The normal Party caller supplies a guarded route to setup.
           onTap:
               widget.live
@@ -144,11 +146,13 @@ class _PromptPlayOption extends StatelessWidget {
   const _PromptPlayOption({
     required this.title,
     required this.description,
+    required this.asset,
     this.onTap,
   });
 
   final String title;
   final String description;
+  final SDeckThemedAsset asset;
   final VoidCallback? onTap;
 
   @override
@@ -156,7 +160,12 @@ class _PromptPlayOption extends StatelessWidget {
     return SDeckImageTarget(
       title: title,
       description: description,
-      backgroundAssetPath: SDeckIcon.checkeredBackground,
+      background: SDeckVisualPlaceholder(
+        asset: asset,
+        fit: BoxFit.cover,
+        alignment: Alignment.centerRight,
+        borderRadius: BorderRadius.zero,
+      ),
       onTap: onTap,
     );
   }
@@ -174,6 +183,7 @@ class _ComingSoonCta extends StatelessWidget {
         AspectRatio(
           aspectRatio: 370 / 185,
           child: SDeckVisualPlaceholder(
+            asset: SDeckPartyAssets.gamesComingSoon,
             borderRadius: BorderRadius.circular(SDeckRadius.borderRadius16),
           ),
         ),
@@ -192,6 +202,8 @@ class _ComingSoonCta extends StatelessWidget {
 class _PromptGameTarget extends StatelessWidget {
   const _PromptGameTarget({this.onTap});
 
+  static const double _maxWidth = 435.0;
+
   final VoidCallback? onTap;
 
   @override
@@ -201,7 +213,7 @@ class _PromptGameTarget extends StatelessWidget {
     );
     final Color infoColor = context.semantic.secondaryVariant;
 
-    return Material(
+    final Widget card = Material(
       type: MaterialType.transparency,
       color: Colors.transparent,
       child: InkWell(
@@ -226,6 +238,9 @@ class _PromptGameTarget extends StatelessWidget {
                 const Positioned.fill(
                   child: IgnorePointer(
                     child: SDeckVisualPlaceholder(
+                      asset: SDeckPartyAssets.promptdPreview,
+                      fit: BoxFit.cover,
+                      alignment: Alignment.centerRight,
                       borderRadius: BorderRadius.zero,
                     ),
                   ),
@@ -271,6 +286,23 @@ class _PromptGameTarget extends StatelessWidget {
           ),
         ),
       ),
+    );
+
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        if (constraints.maxWidth <= _maxWidth) return card;
+        return Align(
+          alignment: Alignment.center,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: _maxWidth,
+              minHeight: constraints.minHeight,
+              maxHeight: constraints.maxHeight,
+            ),
+            child: card,
+          ),
+        );
+      },
     );
   }
 }
