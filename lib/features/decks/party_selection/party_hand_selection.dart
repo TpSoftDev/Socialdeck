@@ -11,7 +11,8 @@ class PartyHandSelection {
   /// CTA under the shelf: remaining count, or confirm when exactly 7.
   static String ctaLabel(int selectedCount) {
     if (selectedCount < handSize) {
-      return '${handSize - selectedCount} Cards Remaining';
+      final remaining = handSize - selectedCount;
+      return '$remaining cards remaining';
     }
     return 'Use These 7 Cards';
   }

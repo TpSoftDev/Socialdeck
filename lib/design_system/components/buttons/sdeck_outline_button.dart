@@ -385,13 +385,17 @@ class _SDeckOutlineButtonState extends State<SDeckOutlineButton> {
 
     // Add text (always present for non-icon-only buttons)
     if (widget.text != null) {
-      // Let long labels wrap inside the available width on small screens.
       children.add(
         Flexible(
-          child: Text(
-            widget.text!,
-            style: _getTextStyle(context),
-            textAlign: TextAlign.center,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              widget.text!,
+              maxLines: 1,
+              softWrap: false,
+              style: _getTextStyle(context),
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
       );

@@ -7,7 +7,6 @@
 // with SDeckChip sections for Topics and quoted Similar Prompts for Examples.
 /*--------------------------------------------------------------------------*/
 
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:socialdeck/design_system/index.dart';
 import '../../domain/game_setup_state.dart';
@@ -155,17 +154,13 @@ class _PartyTopicsExamplesDialogState extends State<PartyTopicsExamplesDialog> {
     final String style = switch (draft.styleLevel) {
       'light' => 'Chill (SFW)',
       'bold' => 'Normal',
-      'wild' => 'Unhinged (NSFW)',
+      'wild' => 'Unhinged',
       _ => 'Not selected',
     };
     final String groupDescription = draft.groupDescription.trim();
     final List<String> prompts = draft.approvedExamples;
     final double dialogWidth =
         MediaQuery.sizeOf(context).width - 2 * SDeckSpace.margin32;
-    final double maxBodyHeight = math.min(
-      360,
-      MediaQuery.sizeOf(context).height * 0.48,
-    );
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -176,22 +171,15 @@ class _PartyTopicsExamplesDialogState extends State<PartyTopicsExamplesDialog> {
         showClose: false,
         showVisualPlaceholder: false,
         dialogWidth: dialogWidth,
-        descriptionWidget: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxBodyHeight),
-          child: SingleChildScrollView(
-            key: ValueKey<bool>(_examples),
-            child:
-                _examples
-                    ? _buildExamplesContent(context, prompts)
-                    : _buildTopicsContent(
-                      context,
-                      groups,
-                      topics,
-                      style,
-                      groupDescription,
-                    ),
-          ),
-        ),
+        descriptionWidget: _examples
+            ? _buildExamplesContent(context, prompts)
+            : _buildTopicsContent(
+                context,
+                groups,
+                topics,
+                style,
+                groupDescription,
+              ),
         secondaryAction: SDeckOutlineButton(
           key: const ValueKey('summary-toggle'),
           text: _examples ? 'Topics' : 'Examples',

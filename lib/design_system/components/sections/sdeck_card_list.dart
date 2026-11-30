@@ -44,8 +44,19 @@ class SDeckCardList extends StatelessWidget {
 
   final List<SDeckCardListItem> items;
 
+  /// Replaces "No photos selected." when the shelf is empty.
+  final String emptyLabel;
+
+  /// Replaces "{n} Selected" when the shelf has items.
+  final String? countLabel;
+
   //------------------------------- Constructor -------------------------------//
-  const SDeckCardList({super.key, this.items = const []});
+  const SDeckCardList({
+    super.key,
+    this.items = const [],
+    this.emptyLabel = 'No photos selected.',
+    this.countLabel,
+  });
 
   //*************************** Build Method **********************************//
   @override
@@ -75,7 +86,7 @@ class SDeckCardList extends StatelessWidget {
       child: items.isEmpty
           ? Center(
               child: Text(
-                'No photos selected.',
+                emptyLabel,
                 style: labelStyle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -86,7 +97,7 @@ class SDeckCardList extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${items.length} Selected',
+                  countLabel ?? '${items.length} Selected',
                   style: labelStyle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

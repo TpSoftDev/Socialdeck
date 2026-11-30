@@ -1,18 +1,11 @@
 /*------------------- party_pick_deck_cards_page.dart -----------------------*/
 // Handpick exactly 7 cards from one DeckEntity after Party Pick a Deck.
-// Reuses Camera Roll selection patterns (4-col SDeckMediaTarget grid + max 7)
-// and SDeckCardList for the shelf. Save resolves on-device paths and pops
-// List<NewDeckCardDraft> for the lobby upload path.
-//
-// Usage:
-//   final drafts = await context.push<List<NewDeckCardDraft>>(
-//     AppPaths.partyPickDeckCards,
-//     extra: deck,
-//   );
+// Uses the same tilted small playing cards as the deck review grid.
+// Save resolves on-device paths and pops List<NewDeckCardDraft>.
 /*--------------------------------------------------------------------------*/
 
 //-------------------------------- Imports --------------------------------//
-import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +14,7 @@ import 'package:socialdeck/features/decks/data/local_photo_resolver.dart';
 import 'package:socialdeck/features/decks/domain/deck_card_entity.dart';
 import 'package:socialdeck/features/decks/domain/deck_entity.dart';
 import 'package:socialdeck/features/decks/domain/decks_repository.dart';
+import 'package:socialdeck/features/decks/party_selection/party_hand_selection.dart';
 
 //------------------------- PartyPickDeckCardsPage --------------------------//
 class PartyPickDeckCardsPage extends StatefulWidget {
@@ -34,7 +28,6 @@ class PartyPickDeckCardsPage extends StatefulWidget {
 
 class _PartyPickDeckCardsPageState extends State<PartyPickDeckCardsPage> {
   //*************************** Layout **************************************//
-  static const int _columns = 4;
   static const int _handSize = 7;
 
   //*************************** Selection ***********************************//
@@ -44,6 +37,20 @@ class _PartyPickDeckCardsPageState extends State<PartyPickDeckCardsPage> {
   final _resolver = const LocalPhotoResolver();
 
   bool get _canSave => _selected.length == _handSize;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final card in widget.deck.cards) {
+      _resolve(card);
+    }
+  }
+
+  Future<void> _resolve(DeckCardEntity card) async {
+    final path = await _resolver.resolveCardPath(card);
+    if (!mounted || path == null) return;
+    setState(() => _resolvedPaths[card.id] = path);
+  }
 
   //*************************** Build ***************************************//
   @override
@@ -58,6 +65,7 @@ class _PartyPickDeckCardsPageState extends State<PartyPickDeckCardsPage> {
             _buildTopBar(),
             Expanded(child: _buildBody(context, cards)),
             _buildShelf(),
+            _buildUseButton(),
           ],
         ),
       ),
@@ -68,11 +76,8 @@ class _PartyPickDeckCardsPageState extends State<PartyPickDeckCardsPage> {
     return SDeckTopNavigationBar(
       left: SDeckTopBarLeft.back,
       type: SDeckTopBarType.subpage,
-      right: SDeckTopBarRight.button,
+      right: SDeckTopBarRight.none,
       title: widget.deck.name,
-      rightButtonLabel: 'Save',
-      rightButtonSize: SDeckButtonSize.small,
-      onRightPressed: _canSave ? _onSavePressed : null,
     );
   }
 
@@ -85,6 +90,8 @@ class _PartyPickDeckCardsPageState extends State<PartyPickDeckCardsPage> {
         SDeckSpace.margin16,
       ),
       child: SDeckCardList(
+        emptyLabel: 'No cards selected.',
+        countLabel: '${_selected.length}/$_handSize Selected',
         items: [
           for (final card in _selected)
             SDeckCardListItem(
@@ -92,6 +99,24 @@ class _PartyPickDeckCardsPageState extends State<PartyPickDeckCardsPage> {
               onRemove: () => _toggleCard(card),
             ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildUseButton() {
+    final canUse = PartyHandSelection.canConfirm(_selected.length);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        SDeckSpace.margin16,
+        0,
+        SDeckSpace.margin16,
+        SDeckSpace.margin16,
+      ),
+      child: SDeckSolidButton(
+        text: PartyHandSelection.ctaLabel(_selected.length),
+        size: SDeckButtonSize.large,
+        fullWidth: true,
+        onPressed: canUse ? _onSavePressed : null,
       ),
     );
   }
@@ -108,20 +133,55 @@ class _PartyPickDeckCardsPageState extends State<PartyPickDeckCardsPage> {
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: SDeckSpace.margin16),
-      child: GridView.builder(
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: _columns,
-          crossAxisSpacing: SDeckSpace.gap4,
-          mainAxisSpacing: SDeckSpace.gap4,
-        ),
-        itemCount: cards.length,
-        itemBuilder: (context, index) {
-          final card = cards[index];
-          return _DeckCardThumbnail(
-            imagePath: _resolvedPaths[card.id] ?? card.localPath,
-            selected: _isSelected(card),
-            corner: _cornerFor(index, cards.length),
-            onTap: () => _toggleCard(card),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          const gap = SDeckSpace.gap12;
+          final cellWidth = (constraints.maxWidth - gap * 2) / 3;
+          final cellHeight = cellWidth / (116 / 156);
+          return SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SDeckSectionHeader(
+                  title: 'All Cards',
+                  supportingText: '${cards.length}/${DeckEntity.maxCards}',
+                  padded: false,
+                ),
+                const SizedBox(height: SDeckSpace.gap12),
+                Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final card in cards)
+                  SizedBox(
+                    width: cellWidth,
+                    height: cellHeight,
+                    child: Transform.rotate(
+                      angle: card.tiltDegrees * math.pi / 180,
+                      child: GestureDetector(
+                        onTap: () => _toggleCard(card),
+                        child: FittedBox(
+                          fit: BoxFit.fill,
+                          child: SDeckPlayingCard(
+                            size: SDeckPlayingCardSize.small,
+                            shadow: SDeckPlayingCardShadow.none,
+                            state: _isSelected(card)
+                                ? SDeckPlayingCardState.selected
+                                : SDeckPlayingCardState.default_,
+                            imagePath:
+                                _resolvedPaths[card.id] ?? card.localPath,
+                            scale: card.scale,
+                            panX: card.panX,
+                            panY: card.panY,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+              ],
+            ),
           );
         },
       ),
@@ -133,28 +193,10 @@ class _PartyPickDeckCardsPageState extends State<PartyPickDeckCardsPage> {
     return _selected.any((picked) => picked.id == card.id);
   }
 
-  SDeckMediaTargetCorner _cornerFor(int index, int count) {
-    final isTop = index < _columns;
-    final isBottom = index >= ((count - 1) ~/ _columns) * _columns;
-    final column = index % _columns;
-    final isLeft = column == 0;
-    final isRight = column == _columns - 1;
-    final lastRowIsFull = count % _columns == 0;
-
-    if (isTop && isLeft) return SDeckMediaTargetCorner.topLeft;
-    if (isTop && isRight) return SDeckMediaTargetCorner.topRight;
-    if (isBottom && isLeft) return SDeckMediaTargetCorner.bottomLeft;
-    if (isBottom && isRight && lastRowIsFull) {
-      return SDeckMediaTargetCorner.bottomRight;
-    }
-    return SDeckMediaTargetCorner.none;
-  }
-
   Future<void> _toggleCard(DeckCardEntity card) async {
     if (_isSelected(card)) {
       setState(() {
         _selected.removeWhere((picked) => picked.id == card.id);
-        _resolvedPaths.remove(card.id);
       });
       return;
     }
@@ -190,33 +232,5 @@ class _PartyPickDeckCardsPageState extends State<PartyPickDeckCardsPage> {
     }
     if (!mounted) return;
     context.pop(drafts);
-  }
-}
-
-//--------------------------- Deck Card Thumbnail ---------------------------//
-class _DeckCardThumbnail extends StatelessWidget {
-  final String imagePath;
-  final bool selected;
-  final SDeckMediaTargetCorner corner;
-  final VoidCallback onTap;
-
-  const _DeckCardThumbnail({
-    required this.imagePath,
-    required this.selected,
-    required this.corner,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final file = File(imagePath);
-    final hasFile = imagePath.isNotEmpty && file.existsSync();
-
-    return SDeckMediaTarget(
-      image: hasFile ? FileImage(file) : null,
-      selected: selected,
-      corner: corner,
-      onTap: onTap,
-    );
   }
 }
