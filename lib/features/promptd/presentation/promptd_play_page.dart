@@ -5,6 +5,8 @@
 // down on the image. The existing Waiting screen opens after that beat.
 // A slot that is already filled opens on Waiting. The backend supplies
 // the round, the opponent, the clock, and the saved pick.
+// A vote tap sends this phone's ballot. The server stores that ballot.
+// The finalized pair document is written when the round closes.
 //
 // Usage:
 //   PromptdPlayPage(gameId: gameId)
@@ -19,7 +21,9 @@ import 'package:socialdeck/design_system/index.dart';
 import 'package:socialdeck/features/decks/providers/decks_providers.dart';
 import 'package:socialdeck/features/party/domain/party_models.dart';
 import 'package:socialdeck/features/party/providers/party_providers.dart';
+import 'package:socialdeck/features/promptd/domain/promptd_ballot.dart';
 import 'package:socialdeck/features/promptd/domain/promptd_vote_handoff.dart';
+import 'package:socialdeck/features/promptd/presentation/announcement/promptd_announcement_view.dart';
 import 'package:socialdeck/features/promptd/presentation/introduction/introduction_phase_view.dart';
 import 'package:socialdeck/features/promptd/presentation/introduction/introduction_tutorial_phase_view.dart';
 import 'package:socialdeck/features/promptd/presentation/promptd_round_flow_page.dart';
@@ -48,10 +52,33 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
   int _round = 0;
   int _voteMatchIndex = 0;
   int? _voteRound;
+  int? _shownRound;
   int? _closeRequestedRound;
+  int? _pickOpenedRound;
+  String? _voteCloseMatch;
   bool _checkedReopen = false;
+  bool _followedTutorial = false;
+  bool _tutorialClosed = false;
   Timer? _hold;
   Timer? _clock;
+
+  static const _tutorialSlides = <(String, String)>[
+    ('Here are the rules...', 'Quickly summarized.'),
+    ('You get a prompt.', 'You get a bit of time to read it.'),
+    ('Match it with a card.', 'Place a card in the middle before time runs out.'),
+    (
+      'Vote for your favorites.',
+      'Support other players in their battles or be penalized.',
+    ),
+    (
+      'Climb the leaderboard.',
+      'Grow in points and see how you stand amongst your peers.',
+    ),
+    (
+      'Final Tournament',
+      'Play in a bracket tournament against everyone and earn double points.',
+    ),
+  ];
 
   @override
   void initState() {
@@ -98,6 +125,12 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
     });
   }
 
+  int _handSeconds(PromptdGameState? game) {
+    final ends = game?.pickEndsAt;
+    if (ends == null) return 20;
+    return _secondsLeft(ends);
+  }
+
   int _secondsLeft(DateTime ends) {
     final seconds = ends.difference(DateTime.now()).inSeconds;
     if (seconds < 0) return 0;
@@ -110,8 +143,6 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
     final game = ref.watch(promptdGameProvider(widget.gameId)).asData?.value;
     final uid = ref.watch(currentUserProvider)?.uid;
 
-    if (game != null && game.phase == 'voting' && game.payload.isNotEmpty) {
-      if (_voteRound != game.currentRound) {
     if (game != null && game.phase == 'tutorial') {
       _followedTutorial = true;
       _hold?.cancel();
@@ -141,9 +172,39 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
       _advanceRound();
     }
 
+    if (game != null && game.phase == 'final-two') {
+      return Scaffold(
+        backgroundColor: context.semantic.surface,
+        body: const SafeArea(
+          child: PromptdAnnouncementView(
+            title: 'Final Two!',
+            message: 'Vote for the best card of the tournament.',
+          ),
+        ),
+      );
+    }
+
+    if (game != null &&
+        game.phase == 'picking' &&
+        _shownRound != null &&
+        game.currentRound > _shownRound!) {
+      _place = 1;
+      _round = 0;
+      _advanceRound();
+    }
+    if (game != null) _shownRound = game.currentRound;
+
+    if (game != null && game.phase == 'voting' && game.payload.isNotEmpty) {
+      if (_voteRound != game.currentRound) {
         _voteRound = game.currentRound;
         _voteMatchIndex = 0;
       }
+      final serverIndex = game.currentVoteMatchId == null
+          ? -1
+          : game.payload.indexWhere(
+              (match) => match.matchId == game.currentVoteMatchId,
+            );
+      if (serverIndex >= 0) _voteMatchIndex = serverIndex;
       final index = _voteMatchIndex < game.payload.length
           ? _voteMatchIndex
           : game.payload.length - 1;
@@ -160,11 +221,60 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
         brightness: Theme.of(context).brightness,
         playerNames: playerNames,
       );
+      final matchId = game.payload[index].matchId;
+      final voteSeconds = game.voteEndsAt == null
+          ? null
+          : _secondsLeft(game.voteEndsAt!);
+      // A close in the last second can return before the server clock.
+      // Call again while this match still has no result document. The
+      // Results frame has no separate control for that wait.
+      if (voteSeconds == 0 &&
+          game.currentVoteMatchId != null &&
+          game.displays[game.currentVoteMatchId] == null &&
+          _voteCloseMatch != game.currentVoteMatchId) {
+        final matchId = game.currentVoteMatchId!;
+        _voteCloseMatch = matchId;
+        unawaited(() async {
+          try {
+            await ref
+                .read(promptdGameActionsProvider)
+                .closeVoteIfReady(widget.gameId);
+          } catch (_) {}
+          await Future<void>.delayed(const Duration(milliseconds: 400));
+          if (!mounted) return;
+          setState(() {
+            if (_voteCloseMatch == matchId) _voteCloseMatch = null;
+          });
+        }());
+      }
       return PromptdRoundFlowPage(
         key: ValueKey('vote-${game.currentRound}-$index'),
         scenario: scenario,
         results: emptyPromptdResults,
         currentPlayerId: uid,
+        secondsLeft: voteSeconds,
+        savedSubmissionId: uid == null ? null : game.ballots[matchId]?[uid],
+        display: game.displays[matchId],
+        roundAmount: game.roundAmount,
+        onVoteSelected: (submissionPlayerId) {
+          // A player in this match cannot store a ballot. The server checks too.
+          if (uid == null || matchId.isEmpty) return;
+          final players = [
+            for (final slot in game.payload[index].slots) slot.playerId,
+          ];
+          if (!promptdCanVote(matchPlayers: players, voterId: uid)) return;
+          unawaited(
+            ref
+                .read(promptdGameActionsProvider)
+                .castVote(
+                  gameId: widget.gameId,
+                  round: game.currentRound,
+                  matchId: matchId,
+                  submissionPlayerId: submissionPlayerId,
+                )
+                .catchError((_) {}),
+          );
+        },
         onRoundFinished: () {
           if (index + 1 < game.payload.length) {
             setState(() => _voteMatchIndex = index + 1);
@@ -184,14 +294,18 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
             .where((slot) => slot.playerId == uid)
             .map((slot) => slot.imagePath)
             .firstOrNull;
-        final left = _secondsLeft(game.pickEndsAt);
-        if ((placed != null && placed.isNotEmpty) || left < 15) {
+        final left = game.pickEndsAt == null
+            ? null
+            : _secondsLeft(game.pickEndsAt!);
+        if ((placed != null && placed.isNotEmpty) ||
+            (left != null && left < 15)) {
           _hold?.cancel();
           _place = 2;
         }
       }
       if (game.phase == 'picking' &&
-          DateTime.now().isAfter(game.pickEndsAt) &&
+          game.pickEndsAt != null &&
+          DateTime.now().isAfter(game.pickEndsAt!) &&
           _closeRequestedRound != game.currentRound) {
         _closeRequestedRound = game.currentRound;
         unawaited(
@@ -214,19 +328,34 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
         showRound: _round == 1,
         showOpponent: _round == 3,
         roundTitle: 'Round ${game?.currentRound ?? 1}',
-        opponentName: _opponents(game, uid),
-      ),
-        roundBody: _roundBody(game?.currentRound ?? 1),
+        roundBody: _roundBody(game?.currentRound ?? 1, game?.roundAmount),
         opponentName: (game?.currentRound ?? 1) >= 3
             ? 'Everyone'
             : _opponents(game, uid),
         showOpponentProfile: (game?.currentRound ?? 1) < 3,
+      ),
+      _ => _PickOrWait(
         gameId: widget.gameId,
         game: game,
         uid: uid,
-        secondsLeft: game == null ? 0 : _secondsLeft(game.pickEndsAt),
+        secondsLeft: _handSeconds(game),
       ),
     };
+    if (game != null &&
+        game.phase == 'picking' &&
+        _place >= 2 &&
+        game.pickEndsAt == null &&
+        _pickOpenedRound != game.currentRound) {
+      // The card hand is on screen. The announcement does not start the 20s.
+      _pickOpenedRound = game.currentRound;
+      unawaited(
+        ref.read(promptdGameActionsProvider).openPick(widget.gameId).catchError(
+          (_) {
+            if (mounted) _pickOpenedRound = null;
+          },
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: context.semantic.surface,
       body: SafeArea(child: body),
@@ -235,23 +364,12 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
 
   String _opponents(PromptdGameState? game, String? uid) {
     if (game == null || uid == null) return '';
-  static const _tutorialSlides = <(String, String)>[
-    ('Here are the rules...', 'Quickly summarized.'),
-    ('You get a prompt.', 'You get a bit of time to read it.'),
-    ('Match it with a card.', 'Place a card in the middle before time runs out.'),
-    (
-      'Vote for your favorites.',
-      'Support other players in their battles or be penalized.',
-    ),
-    (
-      'Climb the leaderboard.',
-      'Grow in points and see how you stand amongst your peers.',
-    ),
-    (
-      'Final Tournament',
-      'Play in a bracket tournament against everyone and earn double points.',
-    ),
-  ];
+    final party = ref.watch(partyByIdProvider(game.partyId)).asData?.value;
+    return game.mine.slots
+        .where((slot) => slot.playerId != uid)
+        .map((slot) => party?.members[slot.playerId]?.name ?? slot.playerName)
+        .join(' and ');
+  }
 
   Widget _tutorialView(PromptdGameState game, String? uid) {
     final started = game.tutorialStartedAt ?? DateTime.now();
@@ -295,17 +413,16 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
     );
   }
 
-  String _roundBody(int round) => switch (round) {
-    2 => 'Another chance to enter the lead.',
-    3 => 'Earn double points in a bracket tournament. Make it count!',
-    _ => 'You have 20 seconds to choose and place your card.',
-  };
-
-    final party = ref.watch(partyByIdProvider(game.partyId)).asData?.value;
-    return game.mine.slots
-        .where((slot) => slot.playerId != uid)
-        .map((slot) => party?.members[slot.playerId]?.name ?? slot.playerName)
-        .join(' and ');
+  // The bracket line is the last round. A later round that is not last
+  // is another chance. The opening round keeps the pick instruction.
+  String _roundBody(int round, int? roundAmount) {
+    if (roundAmount != null && round == roundAmount && round > 1) {
+      return 'Earn double points in a bracket tournament. Make it count!';
+    }
+    if (roundAmount != null && round > 1 && round < roundAmount) {
+      return 'Another chance to enter the lead.';
+    }
+    return 'You have 20 seconds to choose and place your card.';
   }
 }
 
@@ -350,6 +467,7 @@ class _PickOrWaitState extends ConsumerState<_PickOrWait> {
       if (mounted) setState(() => _promptReveal = false);
     });
   }
+
   @override
   void dispose() {
     _hold?.cancel();
@@ -430,9 +548,7 @@ class _PickOrWaitState extends ConsumerState<_PickOrWait> {
     _sync(placed, cards);
     final left = widget.secondsLeft;
     if (_waiting) {
-      return WaitingFreePhaseView(
-    final plus = ref.watch(isSocialdeckPlusProvider).asData?.value ?? false;
-    if (_waiting) {
+      final plus = ref.watch(isSocialdeckPlusProvider).asData?.value ?? false;
       final roundLabel = 'Round ${game.currentRound}';
       final versus = 'vs. $opponents';
       final timerType = left <= 5
@@ -457,10 +573,10 @@ class _PickOrWaitState extends ConsumerState<_PickOrWait> {
         opposingPlayer: versus,
         timerValue: '$left',
         timerType: timerType,
+      );
+    }
     final bool timesUp = left == 0 && _pose != 1 && _pose != 2 && _pose != 3;
     final tilts = SDeckCardListSheet.designCards;
-    return SelectingCardPhaseView(
-      showChrome: !timesUp,
     final matchIndex = game.payload.indexWhere(
       (match) => match.slots.any((slot) => slot.playerId == uid),
     );

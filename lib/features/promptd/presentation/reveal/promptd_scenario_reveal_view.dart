@@ -1,7 +1,8 @@
 /*-------------------- promptd_scenario_reveal_view.dart --------------------*/
 // Plays the one-card-at-a-time scenario reveal before voting opens.
-// Supports both pairs (2 submissions) and throuples (3 submissions) using
-// the existing PromptdSubmissionBand without altering the card layout.
+// Pairs show two stages and a throuple shows the third. Each card is
+// the shared vote row. The stage order stays blank, prompt, minimized,
+// first card, transition, second card, third card, finished.
 //
 // Usage:
 //   PromptdScenarioRevealView(scenario: scenario, stage: stage)
@@ -12,7 +13,6 @@ import 'package:flutter/material.dart';
 import 'package:socialdeck/design_system/index.dart';
 
 import '../../domain/promptd_vote_models.dart';
-import '../voting/widgets/promptd_submission_band.dart';
 
 //----------------------- PromptdScenarioRevealView -----------------------//
 class PromptdScenarioRevealView extends StatelessWidget {
@@ -71,10 +71,14 @@ class PromptdScenarioRevealView extends StatelessWidget {
                         duration: SDeckMotionDuration.slow,
                         curve: SDeckMotionCurve.easeInOut,
                         top: _promptMinimized
-                            ? 8
+                            ? SDeckSpace.gap8
                             : availableHeight * .27,
-                        left: _promptMinimized ? 16 : 24,
-                        right: _promptMinimized ? 16 : 24,
+                        left: _promptMinimized
+                            ? SDeckSpace.margin16
+                            : SDeckSpace.gap24,
+                        right: _promptMinimized
+                            ? SDeckSpace.margin16
+                            : SDeckSpace.gap24,
                         child: AnimatedOpacity(
                           duration: SDeckMotionDuration.normal,
                           curve: SDeckMotionCurve.easeInOut,
@@ -170,16 +174,16 @@ class PromptdScenarioRevealView extends StatelessWidget {
   Widget _card(int index) {
     final submission = scenario.submissions[index];
 
-    return Center(
+    return SDeckVoteTarget(
       key: ValueKey('reveal-${submission.id}'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: PromptdSubmissionBand(
-          submission: submission,
-          showRank: false,
-          height: 210,
-        ),
-      ),
+      label: '#${submission.rank}',
+      color: index.isEven
+          ? SDeckVoteTargetColor.tangerine
+          : SDeckVoteTargetColor.mintGreen,
+      cardPosition: index.isEven
+          ? SDeckVoteTargetCardPosition.left
+          : SDeckVoteTargetCardPosition.right,
+      imagePath: submission.imagePath,
     );
   }
 }

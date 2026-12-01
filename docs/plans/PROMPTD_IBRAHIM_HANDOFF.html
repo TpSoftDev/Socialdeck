@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt'd Handoff</title>
+<style>
+body{margin:0;background:#f6f7f4;color:#1c2830;font:16px/1.5 system-ui,sans-serif}
+main{max-width:680px;margin:auto;padding:32px 20px}
+h1{font-size:28px;line-height:1.2;margin:0 0 8px}
+h2{font-size:18px;margin:28px 0 8px}
+p,li{margin:0 0 8px}
+.note{color:#52606a;margin:0 0 20px}
+ul{padding-left:1.2em}
+code{font:14px ui-monospace,Menlo,monospace}
+</style>
+</head>
+<body>
+<main>
+<h1>Prompt'd Handoff</h1>
+<p class="note">December 1, 2026. Branch <code>Feature---Promptd</code>.</p>
+
+<h2>What I built</h2>
+<p>Selection and voting are in place for rooms of 4 to 8 players and 1 to 5 rounds. A player picks a card, the others vote, and the match locks. When the last match of a round locks I write <code>finalizedVotes/{round}</code> with <code>status: finalized</code> and <code>matches[].sides</code>. The phone reads <code>display</code>. It does not score, and it does not call <code>finalizeRound</code>.</p>
+
+<h2>What changed from the agreement</h2>
+<ul>
+<li>Rooms of 5 and 7 have one throuple. All three players stay on the vote <code>display</code>. Scoring gets only the top two vote counts as <code>sides</code>. The third player is not scored.</li>
+<li>When a round locks, my close writes the points onto <code>players</code> and sets <code>lastScoredRound</code> to that round. If you score that same round again, the points are applied twice, and <code>finalizeRound</code> will not see the round as ready.</li>
+</ul>
+
+<h2>Still yours</h2>
+<ul>
+<li>Prompt text, through <code>promptId</code> on each match. It is empty today.</li>
+<li>Scoring in <code>backend/leaderboards</code>. I did not edit it.</li>
+<li>Leaderboard screens <code>8062:41848</code> through <code>8062:41851</code>, and <code>8067:45020</code>.</li>
+<li>Game Over and the conclusion, <code>8067:45019</code> and <code>8067:45021</code>.</li>
+</ul>
+</main>
+</body>
+</html>

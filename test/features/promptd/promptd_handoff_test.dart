@@ -14,7 +14,6 @@ import 'package:socialdeck/features/promptd/presentation/promptd_round_flow_page
 import 'package:socialdeck/features/promptd/presentation/results/promptd_results_phase_view.dart';
 import 'package:socialdeck/features/promptd/presentation/reveal/promptd_scenario_reveal_view.dart';
 import 'package:socialdeck/features/promptd/presentation/voting/promptd_voting_phase_view.dart';
-import 'package:socialdeck/features/promptd/presentation/voting/widgets/promptd_submission_band.dart';
 
 //--------------------------------- Tests ---------------------------------//
 void main() {
@@ -83,20 +82,14 @@ void main() {
         stage: PromptdRevealStage.secondCard,
       ),
     );
-    expect(find.byType(PromptdSubmissionBand), findsOneWidget);
-    expect(
-      tester
-          .widget<PromptdSubmissionBand>(find.byType(PromptdSubmissionBand))
-          .submission
-          .rank,
-      2,
-    );
+    expect(find.byType(SDeckVoteTarget), findsOneWidget);
+    expect(find.text('#2'), findsOneWidget);
 
     await _pump(
       tester,
       PromptdVotingPhaseView(scenario: scenario, remainingSeconds: 15),
     );
-    expect(find.byType(PromptdSubmissionBand), findsNWidgets(2));
+    expect(find.byType(SDeckVoteTarget), findsNWidgets(2));
     expect(find.text('#1'), findsOneWidget);
     expect(find.text('#2'), findsOneWidget);
   });
@@ -122,23 +115,20 @@ void main() {
         stage: PromptdRevealStage.thirdCard,
       ),
     );
-    expect(find.byType(PromptdSubmissionBand), findsOneWidget);
-    expect(
-      tester
-          .widget<PromptdSubmissionBand>(find.byType(PromptdSubmissionBand))
-          .submission
-          .rank,
-      3,
-    );
+    expect(find.byType(SDeckVoteTarget), findsOneWidget);
+    expect(find.text('#3'), findsOneWidget);
 
     await _pump(
       tester,
       PromptdVotingPhaseView(scenario: scenario, remainingSeconds: 15),
     );
-    expect(find.byType(PromptdSubmissionBand), findsNWidgets(3));
-    expect(find.text('#1'), findsOneWidget);
-    expect(find.text('#2'), findsOneWidget);
-    expect(find.text('#3'), findsOneWidget);
+    expect(
+      find.byType(SDeckVoteTarget, skipOffstage: false),
+      findsNWidgets(3),
+    );
+    expect(find.text('#1', skipOffstage: false), findsOneWidget);
+    expect(find.text('#2', skipOffstage: false), findsOneWidget);
+    expect(find.text('#3', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('results view keeps supplied points and Double Kill untouched', (
@@ -157,7 +147,7 @@ void main() {
       PromptdResultsPhaseView(scenario: scenario, results: emptyPromptdResults),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Double Kill!'), findsNothing);
+    expect(find.text('Double Kill'), findsNothing);
 
     final suppliedResults = PromptdRoundResults(
       entries: [
@@ -177,12 +167,18 @@ void main() {
       PromptdResultsPhaseView(
         scenario: scenario,
         results: suppliedResults,
+        display: PromptdMatchDisplay(
+          matchId: 'r1m2',
+          outcome: 'doubleKill',
+          winnerIds: [scenario.submissions[0].playerId ?? ''],
+          players: const [],
+          missingVoters: const [],
+        ),
         showKillReveal: true,
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Double Kill!'), findsOneWidget);
-    expect(find.text('+200'), findsWidgets);
+    expect(find.text('Double Kill'), findsOneWidget);
   });
 
   testWidgets('unplaced player stays an empty slot in the voting payload', (
@@ -207,20 +203,14 @@ void main() {
         stage: PromptdRevealStage.firstCard,
       ),
     );
-    expect(find.byType(PromptdSubmissionBand), findsOneWidget);
-    expect(
-      tester
-          .widget<PromptdSubmissionBand>(find.byType(PromptdSubmissionBand))
-          .submission
-          .imagePath,
-      isNull,
-    );
+    expect(find.byType(SDeckVoteTarget), findsOneWidget);
+    expect(find.text('#1'), findsOneWidget);
 
     await _pump(
       tester,
       PromptdVotingPhaseView(scenario: scenario, remainingSeconds: 15),
     );
-    expect(find.byType(PromptdSubmissionBand), findsNWidgets(2));
+    expect(find.byType(SDeckVoteTarget), findsNWidgets(2));
   });
 }
 

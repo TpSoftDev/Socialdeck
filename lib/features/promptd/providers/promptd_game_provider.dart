@@ -1,11 +1,13 @@
 /*----------------------- promptd_game_provider.dart ------------------------*/
 // The signed-in player's view of the current Prompt'd game. Pages watch
 // this instead of holding the round in the lobby. Local gameplay reads
-// the game document and the matches. Prompt'd Dev keeps the in-memory
-// fixture when that flag is off.
+// the game document and the matches. Each match snapshot includes the
+// ballots already stored, so a saved choice comes back with the match.
+// Prompt'd Dev keeps the in-memory fixture when that flag is off.
 //
 // Usage:
 //   ref.watch(promptdGameProvider(gameId))
+//   game.ballots['r1m1']?[uid]
 /*--------------------------------------------------------------------------*/
 
 //-------------------------------- Imports --------------------------------//
@@ -15,6 +17,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:socialdeck/features/promptd/domain/promptd_match_fixture.dart';
 import 'package:socialdeck/features/promptd/domain/promptd_room_fixture.dart';
+import 'package:socialdeck/features/promptd/domain/promptd_vote_models.dart';
 import 'package:socialdeck/shared/providers/auth_state_provider.dart';
 
 //----------------------------- PromptdGameState ----------------------------//
@@ -25,13 +28,17 @@ class PromptdGameState {
     required this.currentRound,
     required this.roundAmount,
     required this.phase,
-    required this.pickEndsAt,
+    this.pickEndsAt,
+    this.voteEndsAt,
+    this.currentVoteMatchId,
     required this.mine,
     required this.payload,
     this.tutorialEnabled = false,
     this.tutorialStartedAt,
     this.tutorialEndsAt,
     this.tutorialSkipVotes = const {},
+    this.ballots = const {},
+    this.displays = const {},
   });
 
   final String gameId;
@@ -41,7 +48,11 @@ class PromptdGameState {
 
   // picking until every slot is filled or pickEndsAt arrives, then voting
   final String phase;
-  final DateTime pickEndsAt;
+  final DateTime? pickEndsAt;
+
+  // Server clock for the match that is open. Null until voting starts.
+  final DateTime? voteEndsAt;
+  final String? currentVoteMatchId;
   final PromptdPlacedMatch mine;
 
   final bool tutorialEnabled;
@@ -51,6 +62,13 @@ class PromptdGameState {
 
   // Current-round matches, in document order. Reveal reads this list.
   final List<PromptdPlacedMatch> payload;
+
+  // matchId -> voter uid -> chosen player id. Filled from the match
+  // document the listener already watches, so the page does not poll.
+  final Map<String, Map<String, String>> ballots;
+
+  // matchId -> server result. The phone does not pick the winner.
+  final Map<String, PromptdMatchDisplay> displays;
 }
 
 //--------------------------- promptdGameProvider ---------------------------//
@@ -66,6 +84,8 @@ final promptdGameProvider = StreamProvider.autoDispose
       final controller = StreamController<PromptdGameState?>();
       DocumentSnapshot<Map<String, dynamic>>? latestGame;
       QuerySnapshot<Map<String, dynamic>>? latestMatches;
+      QuerySnapshot<Map<String, dynamic>>? latestVotes;
+      var votesSettled = false;
 
       void emit() {
         final gameSnap = latestGame;
@@ -75,8 +95,8 @@ final promptdGameProvider = StreamProvider.autoDispose
           return;
         }
         final matchSnap = latestMatches;
-        if (matchSnap == null) return;
-        controller.add(_fromDocs(gameId, uid, gameSnap, matchSnap));
+        if (matchSnap == null || !votesSettled) return;
+        controller.add(_fromDocs(gameId, uid, gameSnap, matchSnap, latestVotes));
       }
 
       final gameSub = gameRef.snapshots().listen((snap) {
@@ -89,9 +109,22 @@ final promptdGameProvider = StreamProvider.autoDispose
         emit();
       }, onError: controller.addError);
 
+      // A denied read must not hide the match. The result rows stay empty.
+      final votesSub = gameRef.collection('finalizedVotes').snapshots().listen((
+        snap,
+      ) {
+        latestVotes = snap;
+        votesSettled = true;
+        emit();
+      }, onError: (_) {
+        votesSettled = true;
+        emit();
+      });
+
       controller.onCancel = () async {
         await gameSub.cancel();
         await matchesSub.cancel();
+        await votesSub.cancel();
       };
 
       return controller.stream;
@@ -103,20 +136,24 @@ PromptdGameState? _fromDocs(
   String uid,
   DocumentSnapshot<Map<String, dynamic>> gameSnap,
   QuerySnapshot<Map<String, dynamic>> matchSnap,
+  QuerySnapshot<Map<String, dynamic>>? votesSnap,
 ) {
   final data = gameSnap.data();
   if (data == null) return null;
   final round = data['currentRound'] as int;
   final current = <PromptdPlacedMatch>[];
+  final ballots = <String, Map<String, String>>{};
   PromptdPlacedMatch? mine;
   for (final doc in matchSnap.docs) {
     if (doc.data()['round'] != round) continue;
     final match = _placedMatch(doc);
     current.add(match);
+    ballots[doc.id] = _ballotMap(doc.data()['votes']);
     if (match.slots.any((slot) => slot.playerId == uid)) mine = match;
   }
   if (mine == null) return null;
   final pickEndsAt = data['pickEndsAt'];
+  final voteEndsAt = data['voteEndsAt'];
   final startedAt = data['tutorialStartedAt'];
   final endsAt = data['tutorialEndsAt'];
   final rawVotes = data['tutorialSkipVotes'];
@@ -126,9 +163,9 @@ PromptdGameState? _fromDocs(
     currentRound: round,
     roundAmount: data['roundAmount'] as int,
     phase: data['phase'] as String,
-    pickEndsAt: pickEndsAt is Timestamp
-        ? pickEndsAt.toDate()
-        : DateTime.fromMillisecondsSinceEpoch(0),
+    pickEndsAt: pickEndsAt is Timestamp ? pickEndsAt.toDate() : null,
+    voteEndsAt: voteEndsAt is Timestamp ? voteEndsAt.toDate() : null,
+    currentVoteMatchId: data['currentVoteMatchId'] as String?,
     tutorialEnabled: data['tutorialEnabled'] == true,
     tutorialStartedAt: startedAt is Timestamp ? startedAt.toDate() : null,
     tutorialEndsAt: endsAt is Timestamp ? endsAt.toDate() : null,
@@ -140,7 +177,65 @@ PromptdGameState? _fromDocs(
         : const {},
     mine: mine,
     payload: current,
+    ballots: ballots,
+    displays: _displays(votesSnap, round),
   );
+}
+
+Map<String, PromptdMatchDisplay> _displays(
+  QuerySnapshot<Map<String, dynamic>>? votesSnap,
+  int round,
+) {
+  if (votesSnap == null) return const {};
+  for (final doc in votesSnap.docs) {
+    if (doc.id != '$round') continue;
+    final raw = doc.data()['display'];
+    if (raw is! Map) return const {};
+    return {
+      for (final entry in raw.entries)
+        if (_display(entry.key.toString(), entry.value) != null)
+          entry.key.toString(): _display(entry.key.toString(), entry.value)!,
+    };
+  }
+  return const {};
+}
+
+PromptdMatchDisplay? _display(String matchId, Object? raw) {
+  if (raw is! Map) return null;
+  final players = raw['players'];
+  final winners = raw['winnerIds'];
+  final missing = raw['missingVoters'];
+  return PromptdMatchDisplay(
+    matchId: raw['matchId'] as String? ?? matchId,
+    outcome: raw['outcome'] as String? ?? 'winner',
+    winnerIds: winners is List
+        ? [for (final id in winners) id.toString()]
+        : const [],
+    players: players is List
+        ? [
+            for (final player in players)
+              if (player is Map)
+                PromptdDisplayPlayer(
+                  playerId: player['playerId']?.toString() ?? '',
+                  votes: player['votes'] is int ? player['votes'] as int : 0,
+                ),
+          ]
+        : const [],
+    missingVoters: missing is List
+        ? [for (final id in missing) id.toString()]
+        : const [],
+  );
+}
+
+// votes.{uid} is the chosen player. Empty and non-string values are
+// not a ballot yet.
+Map<String, String> _ballotMap(Object? raw) {
+  if (raw is! Map) return const {};
+  return {
+    for (final entry in raw.entries)
+      if (entry.value is String && (entry.value as String).isNotEmpty)
+        entry.key.toString(): entry.value as String,
+  };
 }
 
 PromptdPlacedMatch _placedMatch(
@@ -150,6 +245,7 @@ PromptdPlacedMatch _placedMatch(
   final players = List<String>.from(data['players'] as List);
   final picks = Map<String, dynamic>.from(data['picks'] as Map);
   return PromptdPlacedMatch(
+    matchId: doc.id,
     promptId: data['promptId'] as String? ?? '',
     slots: [
       for (final id in players)

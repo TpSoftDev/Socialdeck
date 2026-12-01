@@ -75,6 +75,33 @@ class PromptdScenario {
   final int roundNumber;
 }
 
+//-------------------------- PromptdMatchDisplay --------------------------//
+/// The result document for one match. The phone does not choose the winner.
+class PromptdMatchDisplay {
+  const PromptdMatchDisplay({
+    required this.matchId,
+    required this.outcome,
+    required this.winnerIds,
+    required this.players,
+    required this.missingVoters,
+  });
+
+  final String matchId;
+
+  /// winner, tie, kill, or doubleKill.
+  final String outcome;
+  final List<String> winnerIds;
+  final List<PromptdDisplayPlayer> players;
+  final List<String> missingVoters;
+}
+
+class PromptdDisplayPlayer {
+  const PromptdDisplayPlayer({required this.playerId, required this.votes});
+
+  final String playerId;
+  final int votes;
+}
+
 //--------------------------- PromptdVoteResult ---------------------------//
 @immutable
 class PromptdVoteResult {

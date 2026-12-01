@@ -6,6 +6,13 @@
 // Usage:
 //   PromptdGameRepository(uid: uid).writePick(gameId, 'card-4')
 //   PromptdGameRepository(uid: uid).writePick(gameId, null)
+//   PromptdGameRepository(uid: uid).castVote(
+//     gameId: gameId,
+//     round: 1,
+//     matchId: 'r1m1',
+//     voterPlayerId: uid,
+//     submissionPlayerId: 'other-uid',
+//   )
 /*--------------------------------------------------------------------------*/
 
 //-------------------------------- Imports --------------------------------//
@@ -69,10 +76,37 @@ class PromptdGameRepository {
 
   // Asks the server to flip phase from picking to voting when every slot
   // is filled or pickEndsAt has passed. Server rules stay the authority.
+  // Starts the shared 20s when the card hand is on screen.
+  Future<void> openPick(String gameId) => _call('openPromptdPick', gameId);
+
   Future<void> closePickIfReady(String gameId) =>
       _call('closePromptdPick', gameId);
 
-  Future<void> _call(String function, String gameId) async {
+  // Locks the open match when every eligible voter has a ballot, or the
+  // server clock has passed. A missing ballot still locks.
+  Future<void> closeVoteIfReady(String gameId) =>
+      _call('closePromptdVote', gameId);
+
+  // Rules reject a client write of votes. The callable stores one ballot,
+  // votes.{voter}, after the signed-in uid matches voterPlayerId.
+  Future<void> castVote({
+    required String gameId,
+    required int round,
+    required String matchId,
+    required String voterPlayerId,
+    required String submissionPlayerId,
+  }) => _call('castPromptdVote', gameId, {
+    'round': round,
+    'matchId': matchId,
+    'voterPlayerId': voterPlayerId,
+    'submissionPlayerId': submissionPlayerId,
+  }).then((_) => closeVoteIfReady(gameId));
+
+  Future<void> _call(
+    String function,
+    String gameId, [
+    Map<String, dynamic>? fields,
+  ]) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     final projectId = FirebaseAuth.instance.app.options.projectId;
@@ -87,7 +121,7 @@ class PromptdGameRepository {
               'Authorization': 'Bearer $token',
             },
             body: jsonEncode({
-              'data': {'gameId': gameId},
+              'data': {'gameId': gameId, ...?fields},
             }),
           )
           .timeout(const Duration(seconds: 15));

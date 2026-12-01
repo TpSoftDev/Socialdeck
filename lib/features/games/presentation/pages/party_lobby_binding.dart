@@ -48,6 +48,7 @@ class PartyLobbyBinding {
   final ValueChanged<String> onPlayer;
   final ValueChanged<ValueChanged<PartyInviteNotice>>? onInvite;
   final VoidCallback? onSettings, onCards, onReady, onStart, onTopicsExamples;
+  final bool showStart;
   // Rebuild the separate confirmation route when live permissions change.
   final Widget Function(Widget Function(bool allowed) builder)? disbandGuard;
   final String? topicsStatus;

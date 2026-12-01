@@ -13,8 +13,14 @@ import 'package:socialdeck/features/promptd/domain/promptd_match_fixture.dart';
 
 //---------------------------- PromptdPlacedMatch ---------------------------//
 class PromptdPlacedMatch {
-  const PromptdPlacedMatch({required this.promptId, required this.slots});
+  const PromptdPlacedMatch({
+    required this.promptId,
+    required this.slots,
+    this.matchId = '',
+  });
 
+  // Firestore document id, r1m1 and so on. Empty on an in-memory fixture.
+  final String matchId;
   final String promptId;
   final List<PromptdMatchSlot> slots;
 }

@@ -16,6 +16,10 @@ class PromptdRoundFlowPage extends StatefulWidget {
     required this.results,
     this.currentPlayerId,
     this.votingDurationSeconds = 15,
+    this.secondsLeft,
+    this.savedSubmissionId,
+    this.display,
+    this.roundAmount,
     this.onVoteSelected,
     this.onRoundFinished,
   });
@@ -24,6 +28,19 @@ class PromptdRoundFlowPage extends StatefulWidget {
   final PromptdRoundResults results;
   final String? currentPlayerId;
   final int votingDurationSeconds;
+
+  // Seconds left on the server clock. The phone does not start its own.
+  final int? secondsLeft;
+
+  // The ballot already stored for this phone. The page applies it when
+  // the match snapshot arrives, including after a reopen.
+  final String? savedSubmissionId;
+
+  /// Server result for this match. Null until the vote closes.
+  final PromptdMatchDisplay? display;
+
+  /// Host-chosen length of the game. The last round is this value.
+  final int? roundAmount;
 
   final ValueChanged<String>? onVoteSelected;
   final VoidCallback? onRoundFinished;
@@ -75,7 +92,8 @@ class _PromptdRoundFlowPageState
   @override
   void initState() {
     super.initState();
-    _remainingSeconds = widget.votingDurationSeconds;
+    _remainingSeconds = widget.secondsLeft ?? widget.votingDurationSeconds;
+    _selectedSubmissionId = widget.savedSubmissionId;
     _startSequence();
   }
 
@@ -89,15 +107,31 @@ class _PromptdRoundFlowPageState
 
       _phase = PromptdScreenPhase.votingIntroduction;
       _revealStage = PromptdRevealStage.blank;
-      _selectedSubmissionId = null;
-      _remainingSeconds = widget.votingDurationSeconds;
+      _selectedSubmissionId = widget.savedSubmissionId;
+      _remainingSeconds = widget.secondsLeft ?? widget.votingDurationSeconds;
       _paused = false;
       _showScores = false;
       _showKillReveal = false;
       _revealedVoteCounts.clear();
 
       _startSequence();
+      return;
     }
+
+    // The match listener delivered a ballot. Do not send it again.
+    final saved = widget.savedSubmissionId;
+    if (saved != null &&
+        saved != oldWidget.savedSubmissionId &&
+        saved != _selectedSubmissionId) {
+      setState(() => _selectedSubmissionId = saved);
+    }
+    final left = widget.secondsLeft;
+    if (left == null || left == oldWidget.secondsLeft) return;
+    if (left <= 0 && _phase == PromptdScreenPhase.voting) {
+      _finishVoting(_generation);
+      return;
+    }
+    setState(() => _remainingSeconds = left);
   }
 
   @override
@@ -193,6 +227,7 @@ class _PromptdRoundFlowPageState
   void _startVotingTimer(int generation) {
     _timer?.cancel();
 
+    if (widget.secondsLeft != null) return;
     if (_remainingSeconds <= 0) {
       _finishVoting(generation);
       return;
@@ -238,7 +273,7 @@ class _PromptdRoundFlowPageState
     final voteOrder = <String>[];
 
     for (final entry in widget.results.entries) {
-      for (final voterId in entry.voterIds) {
+      for (var i = 0; i < entry.voterIds.length; i++) {
         voteOrder.add(entry.submissionId);
       }
     }
@@ -324,9 +359,13 @@ class _PromptdRoundFlowPageState
   Widget build(BuildContext context) {
     final content = switch (_phase) {
       PromptdScreenPhase.votingIntroduction =>
-        const PromptdAnnouncementView(
+        PromptdAnnouncementView(
           title: 'Voting Time!',
-          message: 'Choose your favorite submission for each prompt.',
+          message:
+              widget.roundAmount != null &&
+                  widget.scenario.roundNumber == widget.roundAmount
+              ? 'Climb the bracket to win the final tournament for double points!'
+              : 'Choose your favorite submission for each prompt.',
         ),
 
       PromptdScreenPhase.scenarioReveal =>
@@ -339,7 +378,7 @@ class _PromptdRoundFlowPageState
       PromptdScreenPhase.voting =>
         PromptdVotingPhaseView(
           scenario: widget.scenario,
-          remainingSeconds: _remainingSeconds,
+          remainingSeconds: widget.secondsLeft ?? _remainingSeconds,
           selectedSubmissionId: _selectedSubmissionId,
           currentPlayerId: widget.currentPlayerId,
           votingLocked: _paused,
@@ -363,6 +402,8 @@ class _PromptdRoundFlowPageState
         PromptdResultsPhaseView(
           scenario: widget.scenario,
           results: widget.results,
+          display: widget.display,
+          viewerId: widget.currentPlayerId,
           showVoteMarkers: true,
           showFinalScores: _showScores,
           showKillReveal: _showKillReveal,

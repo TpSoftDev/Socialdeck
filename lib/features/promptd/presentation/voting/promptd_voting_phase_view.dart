@@ -1,9 +1,23 @@
+/*--------------------- promptd_voting_phase_view.dart ---------------------*/
+// The live vote screen for one match. The bar and the prompt bubble are
+// the shared Prompt'd pieces. Each submission is SDeckVoteTarget, the
+// shared vote row. A tap still reports the chosen submission id.
+//
+// Usage:
+//   PromptdVotingPhaseView(
+//     scenario: scenario,
+//     remainingSeconds: 15,
+//     onVoteSelected: (id) {},
+//   )
+/*--------------------------------------------------------------------------*/
+
+//-------------------------------- Imports --------------------------------//
 import 'package:flutter/material.dart';
 import 'package:socialdeck/design_system/index.dart';
 
 import '../../domain/promptd_vote_models.dart';
-import 'widgets/promptd_submission_band.dart';
 
+//------------------------- PromptdVotingPhaseView ---------------------------//
 class PromptdVotingPhaseView extends StatelessWidget {
   const PromptdVotingPhaseView({
     super.key,
@@ -45,63 +59,64 @@ class PromptdVotingPhaseView extends StatelessWidget {
               onRightIconPressed: onMore,
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 8,
+              // The frame's bubble area is 132: the bubble, then 16 below it.
+              padding: const EdgeInsets.fromLTRB(
+                SDeckSpace.margin16,
+                0,
+                SDeckSpace.margin16,
+                SDeckSpace.gap16,
               ),
               child: SDeckSpeechBubble(
                 text: scenario.prompt,
               ),
             ),
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final count = scenario.submissions.length;
-
-                  if (count == 0) {
-                    return const SizedBox.shrink();
-                  }
-
-                  final bandHeight =
-                      (constraints.maxHeight / count)
-                          .clamp(170.0, 230.0)
-                          .toDouble();
-
-                  return ListView.builder(
-                    padding: EdgeInsets.zero,
-                    itemCount: count,
-                    itemBuilder: (context, index) {
-                      final submission =
-                          scenario.submissions[index];
-
-                      final selected =
-                          selectedSubmissionId == submission.id;
-
-                      return PromptdSubmissionBand(
-                        key: ValueKey(submission.id),
-                        submission: submission,
-                        selected: selected && !revealVotes,
-                        isCurrentPlayer:
-                            currentPlayerId != null &&
-                            submission.playerId == currentPlayerId,
-                        showRank: !revealVotes,
-                        showVotes: revealVotes,
-                        voteCount:
-                            voteCounts[submission.id] ?? 0,
-                        height: bandHeight,
-                        onTap: votingLocked || revealVotes
-                            ? null
-                            : () => onVoteSelected?.call(
-                                  submission.id,
-                                ),
-                      );
-                    },
-                  );
-                },
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  for (var i = 0; i < scenario.submissions.length; i++)
+                    _row(scenario.submissions[i], i),
+                ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  // The shared row has no tap of its own. The screen still needs one.
+  Widget _row(PromptdSubmission submission, int index) {
+    final selected = selectedSubmissionId == submission.id;
+    final isYou =
+        currentPlayerId != null && submission.playerId == currentPlayerId;
+    final count = voteCounts[submission.id] ?? 0;
+    return GestureDetector(
+      onTap: votingLocked || revealVotes
+          ? null
+          : () => onVoteSelected?.call(submission.id),
+      child: SDeckVoteTarget(
+        // A pair fills 308. Three rows split the same content area at 205.33.
+        height: scenario.submissions.length >= 3 ? 205.33 : 308,
+        label: '#${submission.rank}',
+        color: index.isEven
+            ? SDeckVoteTargetColor.tangerine
+            : SDeckVoteTargetColor.mintGreen,
+        cardPosition: index.isEven
+            ? SDeckVoteTargetCardPosition.left
+            : SDeckVoteTargetCardPosition.right,
+        selected: selected && !revealVotes,
+        caption: revealVotes
+            ? null
+            : isYou
+            ? 'You'
+            : selected
+            ? 'Selected'
+            : null,
+        imagePath: submission.imagePath,
+        voters: revealVotes
+            ? List.filled(count, const SDeckVoteTargetVoter())
+            : const [],
       ),
     );
   }

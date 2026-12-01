@@ -86,6 +86,16 @@ export const closePromptdTutorial = onCall(options, request => {
     return new GameStartService(gameplayFirestore()).closeTutorial(uidOf(request), data.gameId);
   });
 });
+export const openPromptdPick = onCall(options, request => {
+  const data = request.data;
+  if (!data || Object.keys(data).some(k => k !== 'gameId')) {
+    throw new HttpsError('invalid-argument', 'Only gameId is accepted.');
+  }
+  return safe(async () => {
+    const { GameStartService } = await import('./game-start.mjs');
+    return new GameStartService(gameplayFirestore()).openPick(uidOf(request), data.gameId);
+  });
+});
 export const closePromptdPick = onCall(options, request => {
   const data = request.data;
   if (!data || Object.keys(data).some(k => k !== 'gameId')) {
@@ -94,5 +104,26 @@ export const closePromptdPick = onCall(options, request => {
   return safe(async () => {
     const { GameStartService } = await import('./game-start.mjs');
     return new GameStartService(gameplayFirestore()).closePick(uidOf(request), data.gameId);
+  });
+});
+export const closePromptdVote = onCall(options, request => {
+  const data = request.data;
+  if (!data || Object.keys(data).some(k => k !== 'gameId')) {
+    throw new HttpsError('invalid-argument', 'Only gameId is accepted.');
+  }
+  return safe(async () => {
+    const { GameStartService } = await import('./game-start.mjs');
+    return new GameStartService(gameplayFirestore()).closeVote(uidOf(request), data.gameId);
+  });
+});
+export const castPromptdVote = onCall(options, request => {
+  const data = request.data ?? {};
+  const allowed = ['gameId', 'round', 'matchId', 'voterPlayerId', 'submissionPlayerId'];
+  if (Object.keys(data).some(k => !allowed.includes(k))) {
+    throw new HttpsError('invalid-argument', 'Only a single ballot is accepted.');
+  }
+  return safe(async () => {
+    const { GameStartService } = await import('./game-start.mjs');
+    return new GameStartService(gameplayFirestore()).castVote(uidOf(request), data);
   });
 });

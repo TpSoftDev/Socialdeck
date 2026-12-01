@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {GameStartService} from '../src/game-start.mjs';
+import {GameStartService, ledgerPlayers, matchDisplay, pairSides} from '../src/game-start.mjs';
 test('generation status exposes ready current-round prompt immediately, without countdown delay',async()=>{
  const job={status:'preparing',ready:[],rounds:5,playerIds:['host','b','c','d']};
  const party={phase:'playing',hostId:'host',memberIds:job.playerIds,members:{d:{name:'Dana'}}};
@@ -44,7 +44,7 @@ test('start writes the circle matches for a pair room and a throuple room',async
  const fourId=(await new GameStartService(four.db,()=>1_000).start('host','123456')).gameId;
  const fourGame=four.created.find(([path])=>path===`promptdGames/${fourId}`)?.[1];
  assert.equal(fourGame.phase,'picking');
- assert.equal(fourGame.pickEndsAt.getTime(),31_000);
+ assert.equal(fourGame.pickEndsAt, undefined);
  assert.deepEqual(four.updates.find(([path])=>path==='parties/123456')?.[1],{phase:'playing',activeGameId:fourId,updatedAt:new Date(1_000)});
  assert.deepEqual(four.created.filter(([path])=>path.includes('/matches/')).map(([,value])=>value.players),[['host','d'],['b','c']]);
  assert.ok(four.created.some(([path])=>path===`promptdGameplay/${fourId}`));
@@ -131,11 +131,35 @@ test('tutorial on waits for every skip or the shared timer before picking', asyn
   const skipped = tutorialDb({ p1: true, p2: true, p3: true, p4: true }, 50_000);
   const begun = await new GameStartService(skipped.db, () => 2_000).closeTutorial('p2', 'game');
   assert.equal(begun.phase, 'picking');
-  assert.equal(skipped.updates[0].pickEndsAt.getTime(), 28_000);
+  assert.equal(skipped.updates[0].pickEndsAt, undefined);
 
   const timed = tutorialDb({ p1: true }, 2_000);
   const expired = await new GameStartService(timed.db, () => 2_000).closeTutorial('p3', 'game');
   assert.equal(expired.phase, 'picking');
+});
+
+test('openPick starts a 20s clock once the hand is showing', async () => {
+  const updates = [];
+  const stored = {
+    playerIds: ['p1', 'p2', 'p3', 'p4'],
+    phase: 'picking',
+    currentRound: 1,
+  };
+  const db = {
+    doc: () => 'game',
+    runTransaction: action => action({
+      get: async () => ({ data: () => stored }),
+      update: (ref, patch) => {
+        updates.push(patch);
+        Object.assign(stored, patch);
+      },
+    }),
+  };
+  const first = await new GameStartService(db, () => 10_000).openPick('p1', 'g1');
+  assert.equal(first.pickEndsAt.getTime(), 30_000);
+  const second = await new GameStartService(db, () => 12_000).openPick('p2', 'g1');
+  assert.equal(second.pickEndsAt.getTime(), 30_000);
+  assert.equal(updates.length, 1);
 });
 
 test('closePick flips picking to voting only when all slots are filled or pickEndsAt arrives', async () => {
@@ -179,10 +203,421 @@ test('closePick flips picking to voting only when all slots are filled or pickEn
   // All slots filled before deadline -> voting
   const filled = closeDb(baseGame, fullMatches);
   assert.deepEqual(await new GameStartService(filled.db, () => 10_000).closePick('p1', 'g1'), { phase: 'voting' });
-  assert.deepEqual(filled.updates, [{ phase: 'voting' }]);
+  assert.equal(filled.updates[0].phase, 'voting');
+  assert.equal(filled.updates[0].currentVoteMatchId, 'r1m1');
+  assert.equal(filled.updates[0].voteEndsAt.getTime(), 25_000);
 
   // Deadline reached with an empty slot -> voting
   const timedOut = closeDb(baseGame, openMatches);
   assert.deepEqual(await new GameStartService(timedOut.db, () => 21_000).closePick('p1', 'g1'), { phase: 'voting' });
-  assert.deepEqual(timedOut.updates, [{ phase: 'voting' }]);
+  assert.equal(timedOut.updates[0].phase, 'voting');
+  assert.equal(timedOut.updates[0].voteEndsAt.getTime(), 36_000);
+});
+
+test('closeVote locks a match when the clock ends, even with a missing ballot', async () => {
+  const writes = [];
+  const docs = {
+    'promptdGames/game': {
+      playerIds: ['a', 'b', 'c', 'd'],
+      phase: 'voting',
+      currentRound: 1,
+      currentVoteMatchId: 'r1m1',
+      voteEndsAt: { toMillis: () => 1_000 },
+    },
+    'promptdGames/game/matches/r1m1': {
+      round: 1,
+      players: ['a', 'b'],
+      votes: { c: 'a' },
+    },
+  };
+  const db = {
+    doc: path => path,
+    runTransaction: action => action({
+      get: async ref => ({ data: () => docs[ref] ?? null }),
+      getAll: async (...refs) => refs.map(ref => ({ data: () => docs[ref] ?? null })),
+      update: (ref, value) => writes.push([ref, value]),
+      set: () => {},
+    }),
+  };
+  const open = await new GameStartService(db, () => -500).closeVote('d', 'game');
+  assert.deepEqual(open, { voteLocked: false });
+  const closed = await new GameStartService(db, () => 1_000).closeVote('d', 'game');
+  assert.deepEqual(closed, { voteLocked: true, currentVoteMatchId: 'r1m1' });
+  assert.deepEqual(writes, [['promptdGames/game/matches/r1m1', { voteLocked: true }]]);
+  await assert.rejects(
+    new GameStartService(db, () => 1_000).castVote('d', {
+      gameId: 'game',
+      round: 1,
+      matchId: 'r1m1',
+      voterPlayerId: 'd',
+      submissionPlayerId: 'a',
+    }),
+    error => error.code === 'failed-precondition',
+  );
+});
+
+test('closeVote 90ms before voteEndsAt still locks and writes finalizedVotes', async () => {
+  let now = 1_000;
+  const sets = [];
+  const docs = {
+    'promptdGames/game': {
+      playerIds: ['a', 'b', 'c', 'd'],
+      phase: 'voting',
+      currentRound: 1,
+      roundAmount: 3,
+      currentVoteMatchId: 'r1m1',
+      voteEndsAt: { toMillis: () => 1_090 },
+    },
+    'promptdGames/game/matches/r1m1': {
+      round: 1,
+      players: ['a', 'b'],
+      votes: { c: 'a' },
+    },
+  };
+  const db = {
+    doc: path => path,
+    runTransaction: action => action({
+      get: async ref => ({ data: () => docs[ref] ?? null }),
+      update: (ref, value) => {
+        if (String(ref).endsWith('/r1m1')) docs[ref].voteLocked = true;
+        else Object.assign(docs[ref], value);
+      },
+      set: (ref, value) => sets.push([ref, value]),
+    }),
+  };
+  const service = new GameStartService(db, () => now, async (ms) => {
+    now += ms;
+  });
+  const early = await new GameStartService(db, () => 0).closeVote('d', 'game');
+  assert.deepEqual(early, { voteLocked: false });
+  assert.equal(sets.length, 0);
+  const closed = await service.closeVote('d', 'game');
+  assert.deepEqual(closed, { phase: 'picking', currentRound: 2 });
+  assert.equal(docs['promptdGames/game/matches/r1m1'].voteLocked, true);
+  assert.equal(sets[0][0], 'promptdGames/game/finalizedVotes/1');
+  assert.equal(sets[0][1].display.r1m1.matchId, 'r1m1');
+  const again = await service.closeVote('d', 'game');
+  assert.deepEqual(again, { voteLocked: false, phase: 'picking' });
+  assert.equal(docs['promptdGames/game'].currentRound, 2);
+  assert.equal(sets.length, 1);
+});
+
+test('two voters can close the same match together and the round is still written once', async () => {
+  const sets = [];
+  const docs = {
+    'promptdGames/game': {
+      playerIds: ['a', 'b', 'c', 'd'],
+      phase: 'voting',
+      currentRound: 1,
+      roundAmount: 3,
+      currentVoteMatchId: 'r1m1',
+      voteEndsAt: { toMillis: () => 1_000 },
+    },
+    'promptdGames/game/matches/r1m1': {
+      round: 1,
+      players: ['a', 'b'],
+      votes: { c: 'a', d: 'b' },
+    },
+  };
+  const matchDocs = () => [{
+    id: 'r1m1',
+    data: () => docs['promptdGames/game/matches/r1m1'],
+  }];
+  let tail = Promise.resolve();
+  const db = {
+    doc: path => ({
+      path,
+      collection: name => ({
+        where: () => ({ collection: name, round: 1 }),
+      }),
+    }),
+    runTransaction: action => {
+      const run = tail.then(async () => {
+        let wrote = false;
+        return action({
+          get: async ref => {
+            if (wrote && ref.round != null) throw new Error('read other matches after the lock write');
+            if (ref.round != null) return { docs: matchDocs() };
+            return { data: () => docs[ref.path] ?? null };
+          },
+          update: (ref, value) => {
+            wrote = true;
+            const path = ref.path ?? ref;
+            if (String(path).endsWith('/r1m1')) docs[path].voteLocked = true;
+            else Object.assign(docs[path], value);
+          },
+          set: (ref, value) => {
+            wrote = true;
+            sets.push([ref.path ?? ref, value]);
+          },
+        });
+      });
+      tail = run.then(() => {}, () => {});
+      return run;
+    },
+  };
+  const service = new GameStartService(db, () => 1_000);
+  const [first, second] = await Promise.all([
+    service.closeVote('c', 'game'),
+    service.closeVote('d', 'game'),
+  ]);
+  assert.equal(first.phase, 'picking');
+  assert.deepEqual(second, { voteLocked: false, phase: 'picking' });
+  assert.equal(docs['promptdGames/game/matches/r1m1'].voteLocked, true);
+  assert.equal(sets.length, 1);
+  assert.equal(sets[0][0], 'promptdGames/game/finalizedVotes/1');
+  assert.equal(sets[0][1].status, 'finalized');
+  assert.equal(sets[0][1].display.r1m1.matchId, 'r1m1');
+  assert.equal(docs['promptdGames/game'].currentRound, 2);
+});
+
+test('a locked round opens the next pick, and the last round is Final Two', async () => {
+  function roundDb(round, roundAmount) {
+    const updates = [];
+    const docs = {
+      'promptdGames/game': {
+        playerIds: ['a', 'b', 'c', 'd'],
+        phase: 'voting',
+        currentRound: round,
+        roundAmount,
+        currentVoteMatchId: `r${round}m2`,
+        voteEndsAt: { toMillis: () => 1_000 },
+      },
+      [`promptdGames/game/matches/r${round}m2`]: {
+        round,
+        players: ['c', 'd'],
+        votes: { a: 'c' },
+      },
+    };
+    return {
+      updates,
+      db: {
+        doc: path => path,
+        runTransaction: action => action({
+          get: async ref => ({ data: () => docs[ref] ?? null }),
+          update: (ref, value) => updates.push([ref, value]),
+          set: () => {},
+        }),
+      },
+    };
+  }
+  const next = roundDb(1, 3);
+  const opened = await new GameStartService(next.db, () => 5_000).closeVote('a', 'game');
+  assert.deepEqual(opened, { phase: 'picking', currentRound: 2 });
+  const gameUpdate = next.updates.find(([ref]) => ref === 'promptdGames/game')?.[1];
+  assert.equal(gameUpdate.phase, 'picking');
+  assert.equal(gameUpdate.currentRound, 2);
+  assert.equal(gameUpdate.pickEndsAt.getTime(), 25_000);
+
+  const last = roundDb(3, 3);
+  const done = await new GameStartService(last.db, () => 5_000).closeVote('a', 'game');
+  assert.deepEqual(done, { phase: 'final-two' });
+});
+
+test('a new round gets a fresh unexpired pickEndsAt', async () => {
+  const updates = [];
+  const docs = {
+    'promptdGames/game': {
+      playerIds: ['a', 'b', 'c', 'd'],
+      phase: 'voting',
+      currentRound: 1,
+      roundAmount: 3,
+      currentVoteMatchId: 'r1m2',
+      pickEndsAt: { toMillis: () => 1_000 },
+      voteEndsAt: { toMillis: () => 1_000 },
+    },
+    'promptdGames/game/matches/r1m2': {
+      round: 1,
+      players: ['c', 'd'],
+      votes: { a: 'c' },
+    },
+  };
+  const db = {
+    doc: path => path,
+    runTransaction: action => action({
+      get: async ref => ({ data: () => docs[ref] ?? null }),
+      update: (ref, value) => updates.push([ref, value]),
+      set: () => {},
+    }),
+  };
+  const clock = 50_000;
+  const opened = await new GameStartService(db, () => clock).closeVote('a', 'game');
+  assert.deepEqual(opened, { phase: 'picking', currentRound: 2 });
+  const gameUpdate = updates.find(([ref]) => ref === 'promptdGames/game')?.[1];
+  assert.equal(gameUpdate.pickEndsAt.getTime(), clock + 20_000);
+  assert.ok(gameUpdate.pickEndsAt.getTime() > clock);
+  assert.notEqual(gameUpdate.pickEndsAt.getTime(), 1_000);
+});
+
+test('finalized pair sides are length 2 and a throuple keeps three players on display', () => {
+  const pair = pairSides({ players: ['a', 'b'], votes: { c: 'a', d: 'b' } });
+  assert.equal(pair.sides.length, 2);
+  const throuple = pairSides({ players: ['a', 'b', 'c'], votes: { d: 'c', e: 'c', f: 'a' } });
+  assert.deepEqual(throuple.sides.map(side => side.playerId), ['c', 'a']);
+  const display = matchDisplay('r1m2', { players: ['a', 'b', 'c'], votes: { d: 'c', e: 'c', f: 'a' } }, ['a', 'b', 'c', 'd', 'e', 'f']);
+  assert.equal(display.players.length, 3);
+  const players = ledgerPlayers({
+    playerIds: ['a', 'b', 'c'],
+    players: ['a', 'b', 'c'].map(id => ({ playerId: id, playerName: id, points: 0, totalVotes: 0, matchWins: 0 })),
+  }, [throuple]);
+  assert.equal(players.find(player => player.playerId === 'b').points, 0);
+  assert.equal(players.find(player => player.playerId === 'c').points, 30);
+  assert.equal(players.find(player => player.playerId === 'a').points, 0);
+});
+
+test('matchDisplay names the four outcomes and a missing ballot', () => {
+  const roster = ['a', 'b', 'c', 'd', 'e'];
+  assert.equal(matchDisplay('r1m1', { players: ['a', 'b'], votes: { c: 'a', d: 'b' } }, roster).outcome, 'tie');
+  assert.equal(matchDisplay('r1m1', { players: ['a', 'b'], votes: { c: 'a', d: 'a', e: 'b' } }, roster).outcome, 'winner');
+  const unanimous = matchDisplay('r1m1', { players: ['a', 'b'], votes: { c: 'a', d: 'a', e: 'a' } }, roster);
+  assert.equal(unanimous.outcome, 'winner');
+  assert.deepEqual(unanimous.winnerIds, ['a']);
+  assert.equal(matchDisplay('r1m2', { players: ['a', 'b', 'c'], votes: { d: 'a', e: 'a' } }, roster).outcome, 'winner');
+});
+
+test('two ballots in one transaction both remain, and a late vote does not rewrite display', async () => {
+  const sets = [];
+  const docs = {
+    'promptdGames/game': {
+      playerIds: ['a', 'b', 'c', 'd'],
+      phase: 'voting',
+      currentRound: 1,
+      roundAmount: 3,
+      currentVoteMatchId: 'r1m1',
+      voteEndsAt: { toMillis: () => 1_000 },
+    },
+    'promptdGames/game/matches/r1m1': {
+      round: 1,
+      players: ['a', 'b'],
+      votes: {},
+    },
+  };
+  const tx = {
+    get: async ref => ({ data: () => docs[ref] ?? null }),
+    getAll: async (...refs) => refs.map(ref => ({ data: () => docs[ref] ?? null })),
+    update: (ref, value) => {
+      if (String(ref).endsWith('/r1m1')) {
+        for (const [key, choice] of Object.entries(value)) {
+          if (key.startsWith('votes.')) docs[ref].votes[key.slice(6)] = choice;
+        }
+      }
+    },
+    set: (ref, value) => sets.push([ref, value]),
+  };
+  const db = { doc: path => path, runTransaction: action => action(tx) };
+  const service = new GameStartService(db, () => 500);
+  await tx.update('promptdGames/game/matches/r1m1', { 'votes.c': 'a', 'votes.d': 'b' });
+  assert.deepEqual(docs['promptdGames/game/matches/r1m1'].votes, { c: 'a', d: 'b' });
+  await service.closeVote('c', 'game');
+  const display = sets.at(-1)[1].display.r1m1;
+  await assert.rejects(
+    new GameStartService(db, () => 1_000).castVote('c', {
+      gameId: 'game',
+      round: 1,
+      matchId: 'r1m1',
+      voterPlayerId: 'c',
+      submissionPlayerId: 'b',
+    }),
+    error => error.code === 'failed-precondition',
+  );
+  assert.equal(docs['promptdGames/game/matches/r1m1'].votes.c, 'a');
+  assert.deepEqual(sets.at(-1)[1].display.r1m1, display);
+  await assert.rejects(
+    service.castVote('new', {
+      gameId: 'game',
+      round: 1,
+      matchId: 'r1m1',
+      voterPlayerId: 'new',
+      submissionPlayerId: 'a',
+    }),
+    error => error.code === 'permission-denied',
+  );
+});
+
+test('castVote replaces one ballot until the match locks', async () => {
+  const writes = [];
+  const docs = {
+    'promptdGames/game': {
+      playerIds: ['a', 'b', 'c', 'd'],
+      phase: 'voting',
+      currentRound: 1,
+      currentVoteMatchId: 'r1m1',
+      voteEndsAt: { toMillis: () => 20_000 },
+    },
+    'promptdGames/game/matches/r1m1': {
+      round: 1,
+      players: ['a', 'b'],
+      votes: {},
+    },
+  };
+  const db = {
+    doc: path => path,
+    runTransaction: action => action({
+      getAll: async (...refs) => refs.map(ref => ({ data: () => docs[ref] ?? null })),
+      update: (ref, value) => {
+        writes.push(value);
+        const key = Object.keys(value)[0];
+        docs['promptdGames/game/matches/r1m1'].votes.c = value[key];
+      },
+      set: () => {},
+    }),
+  };
+  const service = new GameStartService(db, () => 1_000);
+  const ballot = { gameId: 'game', round: 1, matchId: 'r1m1', voterPlayerId: 'c', submissionPlayerId: 'a' };
+  await service.castVote('c', ballot);
+  await service.castVote('c', { ...ballot, submissionPlayerId: 'b' });
+  assert.equal(docs['promptdGames/game/matches/r1m1'].votes.c, 'b');
+  docs['promptdGames/game/matches/r1m1'].voteLocked = true;
+  await assert.rejects(
+    service.castVote('c', { ...ballot, submissionPlayerId: 'a' }),
+    error => error.code === 'failed-precondition',
+  );
+  assert.equal(docs['promptdGames/game/matches/r1m1'].votes.c, 'b');
+  assert.equal(writes.length, 2);
+});
+
+test('castVote stores one ballot for the signed-in voter', async () => {
+  const writes = [];
+  const docs = {
+    'promptdGames/game': {
+      playerIds: ['a', 'b', 'c', 'd'],
+      phase: 'voting',
+      currentRound: 1,
+    },
+    'promptdGames/game/matches/r1m1': {
+      round: 1,
+      players: ['a', 'b'],
+    },
+  };
+  const db = {
+    doc: path => path,
+    runTransaction: action => action({
+      getAll: async (...refs) => refs.map(ref => ({ data: () => docs[ref] ?? null })),
+      update: (ref, value) => writes.push(['update', ref, value]),
+      set: (ref, value) => writes.push(['set', ref, value]),
+    }),
+  };
+  const ballot = {
+    gameId: 'game',
+    round: 1,
+    matchId: 'r1m1',
+    voterPlayerId: 'c',
+    submissionPlayerId: 'a',
+  };
+  await new GameStartService(db, () => 1_000).castVote('c', ballot);
+  assert.deepEqual(writes, [
+    ['update', 'promptdGames/game/matches/r1m1', { 'votes.c': 'a' }],
+    ['set', 'promptdGames/game/roundBallots/1', { 'matches.r1m1.votes.c': 'a' }],
+  ]);
+  assert.equal(writes.some(([, path]) => String(path).includes('finalizedVotes')), false);
+
+  await assert.rejects(
+    new GameStartService(db, () => 1_000).castVote('a', { ...ballot, voterPlayerId: 'a' }),
+    error => error.code === 'permission-denied',
+  );
+  await assert.rejects(
+    new GameStartService(db, () => 1_000).castVote('c', { ...ballot, voterPlayerId: 'd' }),
+    error => error.code === 'permission-denied',
+  );
+  assert.equal(writes.length, 2);
 });

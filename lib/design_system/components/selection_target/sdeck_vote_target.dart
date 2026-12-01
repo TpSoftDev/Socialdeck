@@ -58,6 +58,10 @@ class SDeckVoteTarget extends StatelessWidget {
   final double panX;
   final double panY;
 
+  /// Band height from the voting frame. Null keeps the row at its content height.
+  /// A pair uses 308. A throuple uses 205.33.
+  final double? height;
+
   const SDeckVoteTarget({
     super.key,
     required this.label,
@@ -70,6 +74,7 @@ class SDeckVoteTarget extends StatelessWidget {
     this.scale = 1.0,
     this.panX = 0.0,
     this.panY = 0.0,
+    this.height,
   });
 
   //*************************** Build *****************************************//
@@ -123,7 +128,7 @@ class SDeckVoteTarget extends StatelessWidget {
 
     final bool cardOnLeft = cardPosition == SDeckVoteTargetCardPosition.left;
 
-    return ColoredBox(
+    final row = ColoredBox(
       color: band,
       child: Padding(
         padding: const EdgeInsets.all(SDeckSpace.padding16),
@@ -135,6 +140,15 @@ class SDeckVoteTarget extends StatelessWidget {
             Expanded(child: Center(child: cardOnLeft ? info : card)),
           ],
         ),
+      ),
+    );
+    if (height == null) return row;
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: ColoredBox(
+        color: band,
+        child: Center(child: row.child),
       ),
     );
   }

@@ -46,7 +46,13 @@ service cloud.firestore {
           request.auth.uid in get(/databases/$(database)/documents/promptdGames/$(gameId)).data.playerIds;
         allow write: if false;
       }
-      match /finalizedVotes/{roundId} { allow read, write: if false; }
+      match /finalizedVotes/{roundId} {
+        allow read: if request.auth != null
+          && request.auth.uid in get(
+            /databases/$(database)/documents/promptdGames/$(gameId)
+          ).data.playerIds;
+        allow write: if false;
+      }
     }
 
     // Users can read/write only their own user document.

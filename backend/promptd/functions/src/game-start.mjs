@@ -6,8 +6,61 @@ import {fail} from './errors.mjs';
 const partyKey=id=>`parties/${id}`;
 const runtimeKey=id=>`${partyKey(id)}/promptdRuntime/current`;
 function checkId(id){if(typeof id!=='string'||!/^\d{6}$/.test(id))fail('invalid-argument','Invalid party code.');}
+// The phone reads this object. It does not decide the winner.
+export function matchDisplay(matchId,match,playerIds){
+ const votes=match.votes||{};
+ const counts=Object.fromEntries((match.players||[]).map(id=>[id,0]));
+ for(const choice of Object.values(votes))if(counts[choice]!=null)counts[choice]+=1;
+ const players=(match.players||[]).map(id=>({playerId:id,votes:counts[id]||0}));
+ const top=players.reduce((max,player)=>Math.max(max,player.votes),0);
+ const winnerIds=players.filter(player=>player.votes===top&&top>0).map(player=>player.playerId);
+ // Every ballot on one card is still a winner and a loser. It is not a
+ // kill or a Double Kill. Those stay off this count.
+ let outcome='winner';
+ if(winnerIds.length!==1)outcome='tie';
+ const missingVoters=(playerIds||[]).filter(id=>!(match.players||[]).includes(id)&&!(typeof votes[id]==='string'&&votes[id].length>0));
+ return {matchId,outcome,winnerIds,players,missingVoters};
+}
+// A pair stays two sides. A throuple keeps three players on display and
+// sends only the two highest vote counts to the scorer.
+export function pairSides(match){
+ const counted=matchDisplay('',match,[]);
+ const ranked=counted.players.map((player,index)=>({...player,index}))
+  .sort((a,b)=>b.votes-a.votes||a.index-b.index)
+  .slice(0,2);
+ return {sides:ranked.map(({playerId,votes})=>({playerId,votes}))};
+}
+function voteReward(votes){return 5*votes*(votes+1);}
+export function ledgerPlayers(game,pairMatches){
+ const prior=new Map((game.players||[]).map(player=>[player.playerId,player]));
+ const scores=game.scores||{};
+ const players=(game.playerIds||[]).map(id=>{
+  const old=prior.get(id);
+  return {
+   playerId:id,
+   playerName:old?.playerName||id,
+   points:old?.points??scores[id]??0,
+   totalVotes:old?.totalVotes??0,
+   matchWins:old?.matchWins??0,
+  };
+ });
+ const byId=new Map(players.map(player=>[player.playerId,player]));
+ for(const match of pairMatches){
+  const [a,b]=match.sides;
+  for(const [side,opponent] of [[a,b],[b,a]]){
+   const player=byId.get(side.playerId);
+   if(!player)continue;
+   const earned=voteReward(side.votes);
+   const penalty=Math.max(0,opponent.votes-side.votes)*10;
+   player.points=Math.max(0,player.points+earned-penalty);
+   player.totalVotes+=side.votes;
+   if(side.votes>opponent.votes)player.matchWins+=1;
+  }
+ }
+ return players;
+}
 export class GameStartService {
- constructor(db,clock=Date.now){this.db=db;this.clock=clock;}
+ constructor(db,clock=Date.now,sleep=(ms)=>new Promise(resolve=>setTimeout(resolve,ms))){this.db=db;this.clock=clock;this.sleep=sleep;}
  async start(uid,partyId){
   if(!uid)fail('unauthenticated','Sign in.');checkId(partyId);
   const gameId=randomUUID();
@@ -38,14 +91,13 @@ export class GameStartService {
     partyId,playerIds:ids,roundAmount:p.game.rounds,currentRound:1,
     phase:tutorial?'tutorial':'picking',tutorialEnabled:tutorial,tutorialSkipVotes:{},
     scores:Object.fromEntries(ids.map(id=>[id,0])),
+    status:'playing',lastScoredRound:0,totalRounds:p.game.rounds,
+    players:ids.map(id=>({playerId:id,playerName:p.members[id]?.name||id,points:0,totalVotes:0,matchWins:0})),
    };
    if(tutorial){
     // 4s shared intro, then the 40s rule strip. Picking starts when it ends.
     game.tutorialStartedAt=new Date(this.clock());
     game.tutorialEndsAt=new Date(this.clock()+44000);
-   }else{
-    // 10s for Intro + Round Intro animations, plus a full 20s to pick a card.
-    game.pickEndsAt=new Date(this.clock()+30000);
    }
    tx.create(this.db.doc(`promptdGames/${gameId}`),game);
    schedule.forEach((matches,roundIndex)=>{
@@ -112,8 +164,26 @@ export class GameStartService {
    const endsMs=typeof game.pickEndsAt?.toMillis==='function'?game.pickEndsAt.toMillis():new Date(game.pickEndsAt).getTime();
    const expired=Number.isFinite(endsMs)&&this.clock()>=endsMs;
    if(!allFilled&&!expired)return {phase:'picking'};
-   tx.update(gameRef,{phase:'voting'});
+   const ordered=[...matchesSnap.docs].sort((a,b)=>String(a.id||'').localeCompare(String(b.id||'')));
+   const firstId=ordered[0]?.id||`r${game.currentRound}m1`;
+   // One clock for the match that is open. The next match gets a new one.
+   tx.update(gameRef,{phase:'voting',voteEndsAt:new Date(this.clock()+15000),currentVoteMatchId:firstId});
    return {phase:'voting'};
+  });
+ }
+ async openPick(uid,gameId){
+  if(!uid)fail('unauthenticated','Sign in.');
+  if(typeof gameId!=='string'||!gameId.trim())fail('invalid-argument','Invalid game id.');
+  return this.db.runTransaction(async tx=>{
+   const gameRef=this.db.doc(`promptdGames/${gameId}`);
+   const game=(await tx.get(gameRef)).data();
+   if(!game||!Array.isArray(game.playerIds)||!game.playerIds.includes(uid))fail('permission-denied','You are not in this game.');
+   if(game.phase!=='picking')return {phase:game.phase};
+   // The hand is on screen. The first phone to arrive starts the shared 20s.
+   if(game.pickEndsAt)return {pickEndsAt:game.pickEndsAt};
+   const pickEndsAt=new Date(this.clock()+20000);
+   tx.update(gameRef,{pickEndsAt});
+   return {pickEndsAt};
   });
  }
  async closeTutorial(uid,gameId){
@@ -131,8 +201,136 @@ export class GameStartService {
    const expired=Number.isFinite(endsMs)&&this.clock()>=endsMs;
    // Everyone skips together, or the shared timer ends. One vote cannot leave early.
    if(skipCount<game.playerIds.length&&!expired)return {phase:'tutorial',skipCount};
-   tx.update(gameRef,{phase:'picking',pickEndsAt:new Date(this.clock()+26000)});
+   tx.update(gameRef,{phase:'picking'});
    return {phase:'picking'};
+  });
+ }
+ async castVote(uid,ballot){
+  if(!uid)fail('unauthenticated','Sign in.');
+  const {gameId,round,matchId,voterPlayerId,submissionPlayerId}=ballot??{};
+  if(typeof gameId!=='string'||!gameId.trim())fail('invalid-argument','Invalid game id.');
+  if(!Number.isInteger(round)||round<1)fail('invalid-argument','Invalid round.');
+  if(typeof matchId!=='string'||!/^r\d+m\d+$/.test(matchId))fail('invalid-argument','Invalid match id.');
+  if(typeof submissionPlayerId!=='string'||!submissionPlayerId.trim())fail('invalid-argument','Choose a player in the match.');
+  // The body can name another uid. The stored key is the signed-in player.
+  if(voterPlayerId!==uid)fail('permission-denied','A phone can store only its own ballot.');
+  return this.db.runTransaction(async tx=>{
+   const gameRef=this.db.doc(`promptdGames/${gameId}`);
+   const matchRef=this.db.doc(`promptdGames/${gameId}/matches/${matchId}`);
+   const ballotRef=this.db.doc(`promptdGames/${gameId}/roundBallots/${round}`);
+   const [gameDoc,matchDoc]=await tx.getAll(gameRef,matchRef);
+   const game=gameDoc.data(),match=matchDoc.data();
+   // playerIds is the roster frozen at start. A later join is not on it.
+   if(!game||!Array.isArray(game.playerIds)||!game.playerIds.includes(uid))fail('permission-denied','You are not in this game.');
+   if(game.phase!=='voting'||game.currentRound!==round)fail('failed-precondition','This round is not open for votes.');
+   if(!match||match.round!==round||!Array.isArray(match.players))fail('failed-precondition','That match is not in this round.');
+   if(match.players.includes(uid))fail('permission-denied','A player in the match cannot vote.');
+   if(!match.players.includes(submissionPlayerId))fail('invalid-argument','Choose a player in the match.');
+   if(match.voteLocked===true)fail('failed-precondition','Voting is closed.');
+   if(game.currentVoteMatchId&&game.currentVoteMatchId!==matchId)fail('failed-precondition','That match is not open for votes.');
+   const voteEnds=typeof game.voteEndsAt?.toMillis==='function'?game.voteEndsAt.toMillis():new Date(game.voteEndsAt).getTime();
+   if(Number.isFinite(voteEnds)&&this.clock()>=voteEnds)fail('failed-precondition','Voting is closed.');
+   // One ballot on the match and the round tally. Pair sides are a later write.
+   tx.update(matchRef,{[`votes.${uid}`]:submissionPlayerId});
+   tx.set(ballotRef,{[`matches.${matchId}.votes.${uid}`]:submissionPlayerId},{merge:true});
+   return {matchId,voterPlayerId:uid};
+  });
+ }
+ async closeVote(uid,gameId){
+  if(!uid)fail('unauthenticated','Sign in.');
+  if(typeof gameId!=='string'||!gameId.trim())fail('invalid-argument','Invalid game id.');
+  let locked=await this._lockCurrentMatch(uid,gameId);
+  // The phone already shows 0 for the whole last second. Hold that call
+  // until voteEndsAt, then close it. Farther ahead is a clean no-lock.
+  if(locked.waitMs!=null){
+   if(locked.waitMs>1000)return {voteLocked:false};
+   await this.sleep(locked.waitMs);
+   locked=await this._lockCurrentMatch(uid,gameId);
+   if(locked.waitMs!=null)return {voteLocked:false};
+  }
+  if(locked.done)return locked.body;
+  return this._publishVote(uid,gameId,locked.matchId);
+ }
+ // Writes the lock for the open match only. A read of the other matches
+ // in this same transaction is what Firestore rejects.
+ async _lockCurrentMatch(uid,gameId){
+  return this.db.runTransaction(async tx=>{
+   const gameRef=this.db.doc(`promptdGames/${gameId}`);
+   const game=(await tx.get(gameRef)).data();
+   if(!game||!Array.isArray(game.playerIds)||!game.playerIds.includes(uid))fail('permission-denied','You are not in this game.');
+   // A repeat after the round has moved returns that phase and writes nothing.
+   if(game.phase!=='voting')return {done:true,body:{voteLocked:false,phase:game.phase}};
+   const matchId=game.currentVoteMatchId;
+   if(typeof matchId!=='string'||!matchId)return {done:true,body:{voteLocked:false}};
+   const matchRef=this.db.doc(`promptdGames/${gameId}/matches/${matchId}`);
+   const match=(await tx.get(matchRef)).data();
+   if(!match||!Array.isArray(match.players))fail('failed-precondition','That match is not in this round.');
+   const votes=match.votes||{};
+   const eligible=game.playerIds.filter(id=>!match.players.includes(id));
+   const allVoted=eligible.length>0&&eligible.every(id=>typeof votes[id]==='string'&&votes[id].length>0);
+   const endsMs=typeof game.voteEndsAt?.toMillis==='function'?game.voteEndsAt.toMillis():new Date(game.voteEndsAt).getTime();
+   const expired=Number.isFinite(endsMs)&&this.clock()>=endsMs;
+   // A missing ballot still closes the match. It is not a failed round.
+   if(!match.voteLocked&&!allVoted&&!expired){
+    const waitMs=Number.isFinite(endsMs)?endsMs-this.clock():null;
+    return {waitMs:waitMs>0?waitMs:null,matchId};
+   }
+   if(!match.voteLocked)tx.update(matchRef,{voteLocked:true});
+   return {matchId};
+  });
+ }
+ // Reads the round only after the lock transaction has committed, then
+ // writes the result. A second call sees the new phase and does not advance again.
+ async _publishVote(uid,gameId,matchId){
+  return this.db.runTransaction(async tx=>{
+   const gameRef=this.db.doc(`promptdGames/${gameId}`);
+   const game=(await tx.get(gameRef)).data();
+   if(!game||!Array.isArray(game.playerIds)||!game.playerIds.includes(uid))fail('permission-denied','You are not in this game.');
+   if(game.phase!=='voting')return {voteLocked:false,phase:game.phase};
+   if(game.currentVoteMatchId!==matchId)return {voteLocked:true,currentVoteMatchId:game.currentVoteMatchId};
+   const match=(await tx.get(this.db.doc(`promptdGames/${gameId}/matches/${matchId}`))).data();
+   if(!match||!Array.isArray(match.players))fail('failed-precondition','That match is not in this round.');
+   const round=game.currentRound;
+   let roundDocs=[{id:matchId,data:()=>({...match,voteLocked:true})}];
+   if(typeof gameRef.collection==='function'){
+    const snap=await tx.get(gameRef.collection('matches').where('round','==',round));
+    if(snap.docs?.length)roundDocs=snap.docs.map(doc=>doc.id===matchId?{id:doc.id,data:()=>({...doc.data(),voteLocked:true})}:doc);
+   }
+   const unlocked=roundDocs.map(doc=>doc.id).filter(id=>id&&id!==matchId&&roundDocs.find(doc=>doc.id===id)?.data()?.voteLocked!==true).sort();
+   const nextId=unlocked[0]||null;
+   const finished=!nextId;
+   const display=matchDisplay(matchId,match,game.playerIds);
+   const pairs=roundDocs.map(doc=>pairSides(doc.data()));
+   const voteRef=this.db.doc(`promptdGames/${gameId}/finalizedVotes/${round}`);
+   // Display keeps every player, including a throuple. Pair sides are length 2.
+   tx.set(voteRef,{
+    status:finished?'finalized':'open',gameId,round,
+    ...(finished?{matches:pairs}:{}),
+    display:{[matchId]:display},
+   },{merge:true});
+   const ledger=finished?{
+    status:'playing',
+    totalRounds:game.totalRounds??game.roundAmount,
+    lastScoredRound:round,
+    players:ledgerPlayers(game,pairs),
+   }:{};
+   if(nextId){
+    tx.update(gameRef,{currentVoteMatchId:nextId,voteEndsAt:new Date(this.clock()+15000)});
+    return {voteLocked:true,currentVoteMatchId:nextId};
+   }
+   const total=game.roundAmount;
+   // The last locked match of a round opens the next pick. The last round
+   // stops on Final Two. This does not build the leaderboard.
+   if(Number.isInteger(total)&&round<total){
+    // The old pick clock is already past. A new round gets its own 20s.
+    tx.update(gameRef,{phase:'picking',currentRound:round+1,pickEndsAt:new Date(this.clock()+20000),...ledger});
+    return {phase:'picking',currentRound:round+1};
+   }
+   if(Number.isInteger(total)&&round>=total){
+    tx.update(gameRef,{phase:'final-two',...ledger});
+    return {phase:'final-two'};
+   }
+   return {voteLocked:true,currentVoteMatchId:matchId};
   });
  }
 }

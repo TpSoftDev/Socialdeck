@@ -47,6 +47,9 @@ class ReadyPhaseView extends StatefulWidget {
   final ValueChanged<bool>? onTutorialChanged;
   final VoidCallback? onButtonPressed;
 
+  /// Present once the party can start. The ready screen owns that button.
+  final VoidCallback? onStart;
+
   /// Square above the status line. Null shows the visual placeholder.
   final String? imagePath;
 
@@ -141,9 +144,6 @@ class _ReadyPhaseViewState extends State<ReadyPhaseView> {
                     onPressed: widget.onButtonPressed,
                   ),
                   const SizedBox(height: SDeckSpace.gap16),
-                  _TutorialRow(
-                    title: widget.tutorialTitle,
-                    subtitle: widget.tutorialSubtitle,
                   SDeckFriendListTarget(
                     type: SDeckListTargetType.toggle,
                     username: widget.tutorialTitle,
@@ -160,12 +160,12 @@ class _ReadyPhaseViewState extends State<ReadyPhaseView> {
                       onPressed: widget.onStart,
                     ),
                   ],
+                ],
+              ),
+            ),
           ),
         ],
       ),
     );
   }
 }
-
-//------------------------------- Tutorial row --------------------------------//
-class _TutorialRow extends StatelessWidget {

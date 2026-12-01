@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Socialdeck — Prompt'd voting implementation plan</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f5f2;color:#183445;font:17px/1.65 system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:36px 22px}
+h1{font-size:36px;line-height:1.2;margin:10px 0}
+h2{font-size:24px;line-height:1.3}
+h3{font-size:19px}
+section{background:#fff;border:1px solid #dbe3df;border-radius:18px;padding:24px;margin:22px 0}
+.label{color:#367365;font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:1px}
+.formula{background:#eaf5f0;padding:16px;border-radius:10px;font-weight:650}
+.notice{padding:16px 20px;background:#fff4dc;border-left:4px solid #d29524;border-radius:8px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;white-space:normal}
+td,th{text-align:left;padding:12px;border-bottom:1px solid #e1e7e4;vertical-align:top}
+th{background:#f0f5f2}
+.muted{color:#526870}
+.step{display:grid;grid-template-columns:42px 1fr;gap:14px;margin:16px 0}
+.num{width:38px;height:38px;border-radius:50%;background:#163545;color:#fff;display:grid;place-items:center;font-weight:700}
+.step p{margin:0}
+pre{margin:0;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;background:#f7faf8;border-radius:12px;padding:14px 16px}
+code{font:14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#f0f5f2;padding:2px 6px;border-radius:6px}
+li{margin:8px 0}
+footer{font-size:14px;color:#526870}
+@media(max-width:700px){
+  main{padding:20px 12px}
+  section{padding:18px}
+  h1{font-size:29px}
+  td,th{padding:9px;font-size:15px}
+}
+@media print{
+  body{background:#fff}
+  main{padding:0}
+  section{break-inside:avoid}
+}
+</style></head>
+<body><main>
+<div class="label">Prompt'd · Voting plan · Draft for Thabang</div>
+<h1>From the vote handoff to Ibrahim's leaderboard</h1>
+<p>Status: draft. Nothing in this page has been coded.</p>
+<p>Source of truth for what the player sees: Figma file <code>nVhjSjMHK9JYvmPOfJJqnw</code>, Polished page <code>4008:1043</code>. <a href="https://www.figma.com/design/nVhjSjMHK9JYvmPOfJJqnw/Socialdeck---Prompt-d?node-id=4008-1043">Open the Polished page</a>.</p>
+<p>This plan starts where Thabang's handoff ends and stops where Ibrahim's leaderboard begins. It does not build the leaderboard, the conclusion, or a new design-system component.</p>
+<p class="notice"><b>Thabang owns how a 5- or 7-player room becomes pair votes</b>, using the Figma throuple (<code>8062:42785</code>). The phone still shows three players. Ibrahim adapts his scorer to the pair document Thabang writes. He does not decide the collapse.</p>
+
+<section>
+<h2>Where we are</h2>
+<p>Thabang's live path is about 85 percent of the frames from I'm Ready through the vote handoff. A real game can reach voting. It cannot finish a vote.</p>
+<h3>Already live</h3>
+<div class="scroll"><table><thead><tr><th>What</th><th>File</th></tr></thead><tbody>
+<tr><td>Ready, intros, round intros, select, put back, time's up, free and Plus waiting</td><td><code>lib/features/promptd/presentation/</code></td></tr>
+<tr><td>Phase becomes <code>voting</code>, one match is handed to the round flow</td><td><code>promptd_play_page.dart</code>, <code>promptd_vote_handoff.dart</code></td></tr>
+<tr><td>Reveal stages for two cards and three</td><td><code>promptd_vote_models.dart</code>, <code>promptd_scenario_reveal_view.dart</code></td></tr>
+<tr><td>A local vote tap and a local 15-second timer</td><td><code>promptd_round_flow_page.dart</code>, <code>promptd_voting_phase_view.dart</code></td></tr>
+<tr><td>Outcome words, including tie, kill, and Double Kill</td><td><code>promptd_vote_models.dart</code>, <code>promptd_results_phase_view.dart</code></td></tr>
+<tr><td>Point bands, bracket reveal, Final Two words, conclusion</td><td>Presentational only. Dev tools open them.</td></tr>
+</tbody></table></div>
+<h3>Blocks every outcome</h3>
+<div class="scroll"><table><thead><tr><th>What</th><th>File</th></tr></thead><tbody>
+<tr><td>The live page always passes <code>emptyPromptdResults</code></td><td><code>promptd_play_page.dart</code></td></tr>
+<tr><td>No vote write</td><td><code>promptd_game_repository.dart</code>, <code>promptd_game_actions_provider.dart</code></td></tr>
+<tr><td><code>finalizedVotes</code> cannot be read or written by a client</td><td><code>firestore.rules</code></td></tr>
+<tr><td><code>currentRound</code> stays 1</td><td><code>backend/promptd/functions/src/game-start.mjs</code></td></tr>
+</tbody></table></div>
+<p>Ibrahim's <code>finalizeRound</code> in <code>backend/leaderboards/src/finalize.js</code> reads <code>finalizedVotes/{round}</code> with <code>status: 'finalized'</code> and <code>matches[].sides</code> of length 2. <code>calculateRound</code> in <code>backend/leaderboards/src/scoring.js</code> rejects three sides. <b>Thabang owns how a 5- or 7-player room becomes those pairs</b>, using the Figma throuple (<code>8062:42785</code>). The phone still shows three players. Ibrahim adapts his scorer to the pair document Thabang writes. He does not decide the collapse.</p>
+</section>
+
+<section>
+<h2>Rules for every phase</h2>
+<ol>
+<li>Call <code>SDeckPromptdTopBar</code>, <code>SDeckSpeechBubble</code>, <code>SDeckVoteTarget</code>, <code>SDeckVotingKillReveal</code>, and <code>SDeckVotingResults</code>. Do not add another card row.</li>
+<li>Remove <code>PromptdSubmissionBand</code> from the live reveal and vote once <code>SDeckVoteTarget</code> is fed the same data.</li>
+<li>Remove the Material icons in <code>promptd_results_phase_view.dart</code> from the live path. The point rows carry Winner, Tie, Killed It, and Eliminated.</li>
+<li>One file at a time. Explain it, show it, wait, then write it.</li>
+<li>Do not deploy to <code>socialdeck-dev</code> until that phase's test is named and approved.</li>
+<li>The 4-player minimum stays. Odd rooms stay 5 or 7, with one throuple.</li>
+</ol>
+</section>
+
+<section>
+<h2>Shared vote document</h2>
+<p>The server owns the result. A phone writes only its own ballot.</p>
+<pre>promptdGames/{gameId}
+  phase: voting
+  currentRound
+  voteEndsAt
+  matches/{matchId}
+    votes.{uid}: submission player id, or absent
+    voteLocked: true once voteEndsAt has passed or every eligible voter has a vote
+
+promptdGames/{gameId}/roundBallots/{round}
+  matches.{matchId}.votes.{uid}
+  eligibleVoters.{matchId}: uids not in that match
+  lockedAt
+
+promptdGames/{gameId}/finalizedVotes/{round}
+  status: open, then finalized
+  gameId, round
+  matches: pair sides for every room, including 5 and 7 after Thabang's collapse
+  display: the full result the phones render, including a throuple</pre>
+<p><code>roundBallots</code> is the live tally. <code>finalizedVotes</code> is the handoff. Clients may update only <code>votes.{their uid}</code> while <code>phase == voting</code>, <code>request.time &lt; voteEndsAt</code>, and they are eligible for that match. They cannot write <code>display</code>, <code>status</code>, or another uid.</p>
+</section>
+
+<section>
+<h2>Phase A — Contract check, no UI</h2>
+<p>Confirm with Ibrahim that <code>finalizeRound</code> still requires <code>players[]</code>, <code>status: 'playing'</code>, and <code>lastScoredRound + 1</code>. Do not reshape Thabang's <code>playerIds</code> / <code>phase</code> document to match that from the client.</p>
+<p><b>Exit.</b> A written note of the two shapes, and which fields the voting server will fill in <code>finalizedVotes.matches</code> for pairs only.</p>
+<p class="muted">Depends on: nothing.</p>
+</section>
+
+<section>
+<h2>Phase B — Persist one vote</h2>
+<p>Add <code>castPromptdVote</code> beside <code>closePromptdPick</code> in <code>backend/promptd/functions/src/index.mjs</code> and <code>game-start.mjs</code>. The transaction checks eligibility, the clock, and that the chosen id is a player in that match. It writes <code>votes.{uid}</code> on the match and on <code>roundBallots</code>.</p>
+<p><code>promptd_game_repository.dart</code> calls it. <code>promptd_game_provider.dart</code> streams those votes. <code>promptd_play_page.dart</code> stops keeping the selection only in widget state.</p>
+<p><b>Exit.</b> Two phones vote on one match in the emulator. A player in the match is rejected. A second uid cannot overwrite the first.</p>
+<p class="muted">Depends on: Phase A only for the field names. The write itself does not call <code>finalizeRound</code>.</p>
+</section>
+
+<section>
+<h2>Phase C — Replace the custom row</h2>
+<p><code>promptd_voting_phase_view.dart</code> and <code>promptd_scenario_reveal_view.dart</code> render <code>SDeckVoteTarget</code> for each submission. Delete the live use of <code>promptd_submission_band.dart</code>. Keep the reveal order already in <code>PromptdRevealStage</code>: blank, prompt, minimized, first card, transition, second card, third card, finished.</p>
+<p>Selected, unselected, and "you" use the states already on <code>SDeckVoteTarget</code>. Spacing comes from <code>SDeckSpace</code>. The 170–230 height clamp and the raw <code>16</code> padding go away.</p>
+<p><b>Exit.</b> A pair and a throuple in Prompt'd Dev match the vote-row frames. No Material icon on that screen.</p>
+<p class="muted">Depends on: Phase B, so the selected id is the saved ballot.</p>
+</section>
+
+<section>
+<h2>Phase D — Close the vote</h2>
+<p><code>closePromptdVote</code> runs when every eligible voter has a ballot, or <code>voteEndsAt</code> has passed. The server sets <code>voteLocked</code>. A missing ballot is the Figma "Player Didn't Vote" state (<code>8062:42361</code>). It is not a failure.</p>
+<p><code>voteEndsAt</code> is one server timestamp, set to 15 seconds when the match becomes the current vote. Phones only display the seconds left.</p>
+<p><b>Exit.</b> A room where one voter never taps still finalizes. A tap after <code>voteEndsAt</code> is rejected.</p>
+<p class="muted">Depends on: Phase B.</p>
+</section>
+
+<section>
+<h2>Phase E — One result, four sets, two seats</h2>
+<p>The server writes <code>finalizedVotes/{round}.display</code> for the current match. The phone picks a screen from that object. It does not decide the winner locally.</p>
+<div class="scroll"><table><thead><tr><th>Figma</th><th>Node</th><th>Who sees it</th></tr></thead><tbody>
+<tr><td>Voted for the winner, or the loser</td><td><code>8062:41854</code></td><td>A voter</td></tr>
+<tr><td>Winning opponent, losing opponent</td><td>same</td><td>A player in the match</td></tr>
+<tr><td>Tie, other voter, both opponents</td><td><code>8062:41853</code></td><td>As named</td></tr>
+<tr><td>Kill, opponent won the kill, opponent lost it</td><td><code>8062:41852</code></td><td>As named</td></tr>
+<tr><td>Did not vote, then the same result</td><td><code>8062:41260</code></td><td>A voter with no ballot</td></tr>
+</tbody></table></div>
+<p>Point rows are <code>SDeckVotingResults</code> fed by <code>display</code>. <code>promptd_point_results_view.dart</code> is not the live screen unless it is rebuilt on that component. The Material icons in <code>promptd_results_phase_view.dart</code> are not on this path.</p>
+<p>Kill motion stays <code>SDeckVotingKillReveal</code>, started only when <code>display</code> says kill.</p>
+<p><b>Exit.</b> The same <code>display</code> document renders the voter screen and the opponent screen on two phones.</p>
+<p class="muted">Depends on: Phase C and Phase D.</p>
+</section>
+
+<section>
+<h2>Phase F — Change a vote</h2>
+<p>Figma <code>8057:39199</code>. While <code>voteLocked</code> is false and <code>request.time &lt; voteEndsAt</code>, <code>castPromptdVote</code> may replace <code>votes.{uid}</code>. The other phones see the highlight move. After the lock, the call is rejected.</p>
+<p><b>Exit.</b> A voter changes once, then the clock ends, and the first choice is not what gets counted.</p>
+<p class="muted">Depends on: Phase B and Phase D.</p>
+</section>
+
+<section>
+<h2>Phase G — Throuple</h2>
+<p><code>8062:42785</code>. Three <code>SDeckVoteTarget</code> rows. The reveal already has <code>thirdCard</code>. Double Kill is a value on <code>display</code>, not a guess in the widget. The phone keeps three players. Phase J is where those three become pair sides for Ibrahim.</p>
+<p><b>Exit.</b> A five-player fixture shows three cards, three choices, and a Double Kill only when <code>display</code> says <code>doubleKill</code>.</p>
+<p class="muted">Depends on: Phase C and Phase E.</p>
+</section>
+
+<section>
+<h2>Phase H — Rounds 1, 2, and 3</h2>
+<p>When every match in <code>currentRound</code> has a locked result, the server increments <code>currentRound</code>, sets <code>phase</code> back to <code>picking</code>, and sets the next <code>pickEndsAt</code>. Round 3's voting intro is <code>8062:44872</code>: "Climb the bracket to win the final tournament for double points!" The bracket repeats <code>8067:44877</code> for as many matches as the round has. After the last one, <code>8067:44878</code> is Final Two, using <code>PromptdAnnouncementView</code>.</p>
+<p>The server does not build the leaderboard.</p>
+<p><b>Exit.</b> A four-player game finishes round 1 voting and opens round 2 picking with a new <code>pickEndsAt</code>. Round 3 shows the bracket sentence.</p>
+<p class="muted">Depends on: Phase E. Phase G for a five-player room.</p>
+</section>
+
+<section>
+<h2>Phase I — Edges</h2>
+<p>Each one is a test on the emulator before it is called done.</p>
+<ol>
+<li>Two ballots in one transaction. Both land, or one retries. Neither is lost.</li>
+<li>A vote that arrives after <code>voteEndsAt</code> does not change <code>display</code>.</li>
+<li>The app is killed mid-vote and reopened. The saved ballot is selected. The clock is <code>voteEndsAt</code>, not a new 15 seconds.</li>
+<li>Every eligible voter picks the same card. The result is still the winner / loser pair, not a special screen.</li>
+<li>The host leaves. <code>party_policy.dart</code> already promotes or closes. The vote server keeps the roster from <code>playerIds</code> frozen at start. A new join does not enter this game.</li>
+<li>A player who was in the match cannot vote. A player who disconnects and returns can, until the lock.</li>
+<li>A 5- or 7-player round reaches <code>calculateRound</code> only after <b>Thabang's collapse has written pair sides</b>. The phone still shows the throuple.</li>
+</ol>
+<p class="muted">Depends on: Phase D, Phase F, and Phase H.</p>
+</section>
+
+<section>
+<h2>Phase J — Ibrahim's handoff</h2>
+<p><b>Thabang writes <code>finalizedVotes/{round}</code> for every room size.</b> <code>status</code> is <code>finalized</code>. <code>matches[].sides</code> is length 2. Rooms of 4, 6, and 8 are already pairs. <b>Rooms of 5 and 7 are collapsed into pairs by a rule Thabang chooses</b>, aligned with the Figma throuple (<code>8062:42785</code>). <code>display</code> still has the three players, so the phone does not change. The phone does not call <code>finalizeRound</code>. Ibrahim's function remains the only writer of <code>roundResults</code>, and he changes it to read the pair document Thabang produces.</p>
+<p><b>Exit.</b> A 4-player round and a 5-player round both have pair sides in <code>finalizedVotes</code>. The 5-player phone still shows three vote rows.</p>
+<p class="muted">Depends on: Phase A, Phase E, Phase G, and Phase H.</p>
+</section>
+
+<section>
+<h2>What this plan does not do</h2>
+<ul>
+<li>Leaderboard screens <code>8062:41848</code> through <code>8062:41851</code>, and <code>8067:45020</code>.</li>
+<li>Game Over and the conclusion, <code>8067:45019</code> and <code>8067:45021</code>.</li>
+<li>Prompt text. Ibrahim still fills <code>promptId</code>.</li>
+<li>A new design-system component.</li>
+<li>Editing <code>backend/leaderboards</code> in this plan. Ibrahim adapts that scorer to Thabang's pair document.</li>
+</ul>
+</section>
+
+<footer>
+<p>Markdown source: <code>docs/plans/PROMPTD_VOTING_IMPLEMENTATION.md</code>.</p>
+</footer>
+</main></body></html>

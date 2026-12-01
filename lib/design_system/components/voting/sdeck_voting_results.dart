@@ -82,6 +82,7 @@ class SDeckVotingResults extends StatelessWidget {
           SDeckVotingPointBar(
             points: currentPlayerScoreChange!,
             photo: currentPlayerPhoto,
+            height: 150,
           ),
 
         if (revealed && onFinished != null)
@@ -104,6 +105,7 @@ class SDeckVotingResults extends StatelessWidget {
     return Stack(
       children: [
         SDeckVoteTarget(
+          height: entries.length >= 3 ? 199.33 : 299,
           label: entry.rank,
           color: entry.color,
           cardPosition: entry.cardPosition,
