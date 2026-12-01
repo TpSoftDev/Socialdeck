@@ -10,7 +10,16 @@ service cloud.firestore {
     match /promptdGames/{gameId} {
       allow read: if request.auth != null
         && request.auth.uid in resource.data.playerIds;
-      allow write: if false;
+      allow create, delete: if false;
+      allow update: if request.auth != null
+        && request.auth.uid in resource.data.playerIds
+        && resource.data.phase == 'tutorial'
+        && request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['tutorialSkipVotes'])
+        && request.resource.data.tutorialSkipVotes
+          .diff(resource.data.tutorialSkipVotes)
+          .affectedKeys().hasOnly([request.auth.uid])
+        && request.resource.data.tutorialSkipVotes[request.auth.uid] == true;
 
       match /matches/{matchId} {
         allow read: if request.auth != null
@@ -89,7 +98,11 @@ service cloud.firestore {
     }
     function validParty(p) {
       return p.keys().hasOnly(['hostId', 'phase', 'revision', 'game', 'memberIds',
-          'members', 'createdAt', 'updatedAt'])
+          'members', 'createdAt', 'updatedAt', 'activeGameId', 'tutorialEnabled'])
+        && (!('activeGameId' in p) || p.activeGameId == null
+          || (p.activeGameId is string && p.activeGameId.size() > 0
+            && p.activeGameId.size() <= 128))
+        && (!('tutorialEnabled' in p) || p.tutorialEnabled is bool)
         && p.hostId is string && p.phase in ['lobby', 'playing', 'closed']
         && p.revision is int && p.revision >= 0 && validGame(p.game)
         && p.memberIds is list && p.members is map
@@ -165,6 +178,9 @@ service cloud.firestore {
         || (a.phase == 'lobby'
           && b.diff(a).affectedKeys().hasOnly(['game', 'revision', 'updatedAt'])
           && b.revision == a.revision + 1)
+        || (a.phase == 'lobby'
+          && b.diff(a).affectedKeys().hasOnly(['tutorialEnabled', 'updatedAt'])
+          && b.tutorialEnabled is bool && b.revision == a.revision)
         || (a.phase == 'lobby' && b.phase == 'playing'
           && b.diff(a).affectedKeys().hasOnly(['phase', 'updatedAt'])
           && a.game != null && a.memberIds.size() >= 2

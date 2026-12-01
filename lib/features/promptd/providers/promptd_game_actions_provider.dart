@@ -31,6 +31,20 @@ class PromptdGameActions {
     if (repository == null) return Future<void>.value();
     return repository.closePickIfReady(gameId);
   }
+
+  Future<void> voteSkipTutorial(String gameId) {
+    final repository = _repository;
+    if (repository == null) {
+      throw StateError('Sign in to skip the tutorial.');
+    }
+    return repository.voteSkipTutorial(gameId);
+  }
+
+  Future<void> closeTutorialIfReady(String gameId) {
+    final repository = _repository;
+    if (repository == null) return Future<void>.value();
+    return repository.closeTutorialIfReady(gameId);
+  }
 }
 
 //------------------------ promptdGameActionsProvider -----------------------//

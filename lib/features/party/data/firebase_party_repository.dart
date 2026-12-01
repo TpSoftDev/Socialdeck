@@ -84,6 +84,9 @@ class FirebasePartyRepository implements PartyRepository {
               ? null
               : PartyFirestoreMapper.gameToMap(after.game!);
     }
+    if (before.tutorialEnabled != after.tutorialEnabled) {
+      data['tutorialEnabled'] = after.tutorialEnabled;
+    }
     final beforeIds = before.members.keys.toSet();
     final afterIds = after.members.keys.toSet();
     final added = afterIds.difference(beforeIds);
@@ -374,6 +377,9 @@ class FirebasePartyRepository implements PartyRepository {
   @override
   Future<void> setReady(String partyId, bool ready) =>
       _mutate(partyId, (p) => PartyPolicy.setReady(p, uid, ready));
+  @override
+  Future<void> setTutorialEnabled(String partyId, bool enabled) =>
+      _mutate(partyId, (p) => PartyPolicy.setTutorial(p, uid, enabled));
   @override
   Future<void> startGame(String partyId) =>
       _mutate(partyId, (p) => PartyPolicy.start(p, uid));

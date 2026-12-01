@@ -18,6 +18,22 @@ import 'package:socialdeck/features/promptd/presentation/voting/widgets/promptd_
 
 //--------------------------------- Tests ---------------------------------//
 void main() {
+  test('empty prompt ids become Prompt 1 and Prompt 2', () {
+    expect(
+      promptdPromptLabel(promptId: '', matchIndex: 0),
+      'Prompt 1',
+    );
+    expect(
+      promptdPromptLabel(promptId: '', matchIndex: 1),
+      'Prompt 2',
+    );
+    expect(
+      promptdPromptLabel(promptId: 'A real prompt.', matchIndex: 0),
+      'A real prompt.',
+    );
+    expect(promptdPromptLabel(promptId: '', matchIndex: -1), '—');
+  });
+
   test('reveal stage count matches submission count for pair and throuple', () {
     final pairStages = PromptdRoundFlowPage.revealStagesForCount(2);
     final throupleStages = PromptdRoundFlowPage.revealStagesForCount(3);

@@ -106,6 +106,8 @@ class Party {
     this.phase = PartyPhase.lobby,
     this.game,
     this.revision = 0,
+    this.activeGameId,
+    this.tutorialEnabled = false,
   }) : members = Map.unmodifiable(members);
   static const maxPlayers = 8;
   static const minPlayers = 2;
@@ -116,6 +118,12 @@ class Party {
   final PartyPhase phase;
   final PartyGame? game;
   final int revision;
+
+  /// Server-written when Prompt'd starts. Members read it to enter the game.
+  final String? activeGameId;
+
+  /// Host choice for the shared in-game tutorial. Does not reset hands.
+  final bool tutorialEnabled;
 
   /// A saved Ready flag counts only for the current settings version.
   bool isReady(String uid) {
@@ -139,6 +147,8 @@ class Party {
     PartyPhase? phase,
     PartyGame? game,
     int? revision,
+    String? activeGameId,
+    bool? tutorialEnabled,
     bool clearGame = false,
   }) => Party(
     id: id,
@@ -147,6 +157,8 @@ class Party {
     phase: phase ?? this.phase,
     game: clearGame ? null : game ?? this.game,
     revision: revision ?? this.revision,
+    activeGameId: activeGameId ?? this.activeGameId,
+    tutorialEnabled: tutorialEnabled ?? this.tutorialEnabled,
   );
 }
 

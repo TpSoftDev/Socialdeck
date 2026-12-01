@@ -28,6 +28,10 @@ class PromptdGameState {
     required this.pickEndsAt,
     required this.mine,
     required this.payload,
+    this.tutorialEnabled = false,
+    this.tutorialStartedAt,
+    this.tutorialEndsAt,
+    this.tutorialSkipVotes = const {},
   });
 
   final String gameId;
@@ -39,6 +43,11 @@ class PromptdGameState {
   final String phase;
   final DateTime pickEndsAt;
   final PromptdPlacedMatch mine;
+
+  final bool tutorialEnabled;
+  final DateTime? tutorialStartedAt;
+  final DateTime? tutorialEndsAt;
+  final Map<String, bool> tutorialSkipVotes;
 
   // Current-round matches, in document order. Reveal reads this list.
   final List<PromptdPlacedMatch> payload;
@@ -108,6 +117,9 @@ PromptdGameState? _fromDocs(
   }
   if (mine == null) return null;
   final pickEndsAt = data['pickEndsAt'];
+  final startedAt = data['tutorialStartedAt'];
+  final endsAt = data['tutorialEndsAt'];
+  final rawVotes = data['tutorialSkipVotes'];
   return PromptdGameState(
     gameId: gameId,
     partyId: data['partyId'] as String,
@@ -117,6 +129,15 @@ PromptdGameState? _fromDocs(
     pickEndsAt: pickEndsAt is Timestamp
         ? pickEndsAt.toDate()
         : DateTime.fromMillisecondsSinceEpoch(0),
+    tutorialEnabled: data['tutorialEnabled'] == true,
+    tutorialStartedAt: startedAt is Timestamp ? startedAt.toDate() : null,
+    tutorialEndsAt: endsAt is Timestamp ? endsAt.toDate() : null,
+    tutorialSkipVotes: rawVotes is Map
+        ? {
+            for (final entry in rawVotes.entries)
+              if (entry.value == true) entry.key.toString(): true,
+          }
+        : const {},
     mine: mine,
     payload: current,
   );

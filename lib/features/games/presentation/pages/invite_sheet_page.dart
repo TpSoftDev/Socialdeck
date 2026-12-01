@@ -1017,7 +1017,10 @@ class _InviteSheetPageState extends State<InviteSheetPage>
                     enabled: widget.live?.onReady != null,
                     onPressed: widget.live?.onReady,
                   ),
-                  if (widget.live != null && _isHost && !widget.live!.playing) ...[
+                  if (widget.live?.showStart == true &&
+                      widget.live != null &&
+                      _isHost &&
+                      !widget.live!.playing) ...[
                     const SizedBox(height: SDeckSpace.gap16),
                     SDeckSolidButton(text: 'Start Game', fullWidth: true,
                       enabled: widget.live!.onStart != null,

@@ -76,6 +76,16 @@ async function localGameAction(request, method) {
 export const startPromptdGame = onCall(options, request => gameplayAction(request, 'start'));
 export const getPromptdGamePreparation = onCall(options, request => localGameAction(request, 'status'));
 export const retryPromptdGamePreparation = onCall(options, request => localGameAction(request, 'retry'));
+export const closePromptdTutorial = onCall(options, request => {
+  const data = request.data;
+  if (!data || Object.keys(data).some(k => k !== 'gameId')) {
+    throw new HttpsError('invalid-argument', 'Only gameId is accepted.');
+  }
+  return safe(async () => {
+    const { GameStartService } = await import('./game-start.mjs');
+    return new GameStartService(gameplayFirestore()).closeTutorial(uidOf(request), data.gameId);
+  });
+});
 export const closePromptdPick = onCall(options, request => {
   const data = request.data;
   if (!data || Object.keys(data).some(k => k !== 'gameId')) {

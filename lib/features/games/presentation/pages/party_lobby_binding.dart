@@ -33,6 +33,7 @@ class PartyLobbyBinding {
     this.onRetryTopics,
     this.onReady,
     this.onStart,
+    this.showStart = true,
     this.cardsTitle = 'Pick 7 Cards',
     this.cardsDescription = 'Choose from one or many decks.',
     this.cardsAsset,

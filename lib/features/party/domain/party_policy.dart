@@ -159,6 +159,13 @@ class PartyPolicy {
     );
   }
 
+  /// Host-only shared tutorial choice. Hands and Ready stay as they are.
+  static Party setTutorial(Party party, String uid, bool enabled) {
+    host(party, uid);
+    lobby(party);
+    return party.copyWith(tutorialEnabled: enabled);
+  }
+
   /// Start only when every player is ready.
   static Party start(Party party, String actor) {
     host(party, actor);

@@ -27,6 +27,8 @@ class PartyFirestoreMapper {
       hostId: data['hostId'] as String,
       phase: PartyPhase.values.byName(data['phase'] as String),
       revision: data['revision'] as int,
+      activeGameId: data['activeGameId'] as String?,
+      tutorialEnabled: data['tutorialEnabled'] == true,
       game: game == null
           ? null
           : PartyGame(

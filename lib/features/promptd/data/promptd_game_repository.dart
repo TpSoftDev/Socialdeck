@@ -57,9 +57,22 @@ class PromptdGameRepository {
     }
   }
 
+  Future<void> voteSkipTutorial(String gameId) async {
+    await _db.doc('promptdGames/$gameId').update({
+      'tutorialSkipVotes.$uid': true,
+    });
+    await _call('closePromptdTutorial', gameId);
+  }
+
+  Future<void> closeTutorialIfReady(String gameId) =>
+      _call('closePromptdTutorial', gameId);
+
   // Asks the server to flip phase from picking to voting when every slot
   // is filled or pickEndsAt has passed. Server rules stay the authority.
-  Future<void> closePickIfReady(String gameId) async {
+  Future<void> closePickIfReady(String gameId) =>
+      _call('closePromptdPick', gameId);
+
+  Future<void> _call(String function, String gameId) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
     final projectId = FirebaseAuth.instance.app.options.projectId;
@@ -68,7 +81,7 @@ class PromptdGameRepository {
     try {
       await client
           .post(
-            LocalGameplay.resolveEndpoint(projectId, 'closePromptdPick'),
+            LocalGameplay.resolveEndpoint(projectId, function),
             headers: {
               'Content-Type': 'application/json',
               'Authorization': 'Bearer $token',

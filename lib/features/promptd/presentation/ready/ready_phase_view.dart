@@ -25,6 +25,7 @@ class ReadyPhaseView extends StatefulWidget {
     this.tutorialEnabled = false,
     this.onTutorialChanged,
     this.onButtonPressed,
+    this.onStart,
     this.imagePath,
   });
 
@@ -143,12 +144,22 @@ class _ReadyPhaseViewState extends State<ReadyPhaseView> {
                   _TutorialRow(
                     title: widget.tutorialTitle,
                     subtitle: widget.tutorialSubtitle,
-                    value: _tutorialEnabled,
-                    onChanged: _setTutorial,
+                  SDeckFriendListTarget(
+                    type: SDeckListTargetType.toggle,
+                    username: widget.tutorialTitle,
+                    description: widget.tutorialSubtitle,
+                    toggleValue: _tutorialEnabled,
+                    onToggleChanged: _setTutorial,
                   ),
-                ],
-              ),
-            ),
+                  if (widget.onStart != null) ...[
+                    const SizedBox(height: SDeckSpace.gap16),
+                    SDeckSolidButton(
+                      text: 'Start Game',
+                      size: SDeckButtonSize.large,
+                      fullWidth: true,
+                      onPressed: widget.onStart,
+                    ),
+                  ],
           ),
         ],
       ),
@@ -158,58 +169,3 @@ class _ReadyPhaseViewState extends State<ReadyPhaseView> {
 
 //------------------------------- Tutorial row --------------------------------//
 class _TutorialRow extends StatelessWidget {
-  const _TutorialRow({
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final TextTheme text = Theme.of(context).textTheme;
-
-    return SizedBox(
-      height: SDeckSize.size64,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: SDeckSpace.padding8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.bodySmallFigma.copyWith(
-                      color: context.semantic.primary,
-                    ),
-                  ),
-                  const SizedBox(height: SDeckSpace.gap4),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.footer.copyWith(
-                      color: context.semantic.secondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: SDeckSpace.gap12),
-            SDeckToggleSwitch(value: value, onChanged: onChanged),
-          ],
-        ),
-      ),
-    );
-  }
-}

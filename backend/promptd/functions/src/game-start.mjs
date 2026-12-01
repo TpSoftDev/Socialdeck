@@ -33,11 +33,21 @@ export class GameStartService {
     tx.create(this.db.doc(`promptdRuntimeJobs/${gameId}`),{partyId,status:'queued',createdAt:this.clock()});
    }
    const schedule=matchRounds(ids,p.game.rounds);
-   tx.create(this.db.doc(`promptdGames/${gameId}`),{
-    partyId,playerIds:ids,roundAmount:p.game.rounds,currentRound:1,phase:'picking',
+   const tutorial=p.tutorialEnabled===true;
+   const game={
+    partyId,playerIds:ids,roundAmount:p.game.rounds,currentRound:1,
+    phase:tutorial?'tutorial':'picking',tutorialEnabled:tutorial,tutorialSkipVotes:{},
+    scores:Object.fromEntries(ids.map(id=>[id,0])),
+   };
+   if(tutorial){
+    // 4s shared intro, then the 40s rule strip. Picking starts when it ends.
+    game.tutorialStartedAt=new Date(this.clock());
+    game.tutorialEndsAt=new Date(this.clock()+44000);
+   }else{
     // 10s for Intro + Round Intro animations, plus a full 20s to pick a card.
-    pickEndsAt:new Date(this.clock()+30000),scores:Object.fromEntries(ids.map(id=>[id,0])),
-   });
+    game.pickEndsAt=new Date(this.clock()+30000);
+   }
+   tx.create(this.db.doc(`promptdGames/${gameId}`),game);
    schedule.forEach((matches,roundIndex)=>{
     matches.forEach((players,matchIndex)=>{
      tx.create(this.db.doc(`promptdGames/${gameId}/matches/r${roundIndex+1}m${matchIndex+1}`),{
@@ -46,7 +56,8 @@ export class GameStartService {
     });
    });
    tx.set(rRef,{gameId,startedAt:this.clock(),currentRound:1});
-   tx.update(pRef,{phase:'playing',updatedAt:new Date(this.clock())});
+   // activeGameId is readable by every member so non-hosts can enter the game.
+   tx.update(pRef,{phase:'playing',activeGameId:gameId,updatedAt:new Date(this.clock())});
    return {gameId};
   });
  }
@@ -103,6 +114,25 @@ export class GameStartService {
    if(!allFilled&&!expired)return {phase:'picking'};
    tx.update(gameRef,{phase:'voting'});
    return {phase:'voting'};
+  });
+ }
+ async closeTutorial(uid,gameId){
+  if(!uid)fail('unauthenticated','Sign in.');
+  if(typeof gameId!=='string'||!gameId.trim())fail('invalid-argument','Invalid game id.');
+  return this.db.runTransaction(async tx=>{
+   const gameRef=this.db.doc(`promptdGames/${gameId}`);
+   const gameDoc=await tx.get(gameRef);
+   const game=gameDoc.data();
+   if(!game||!Array.isArray(game.playerIds)||!game.playerIds.includes(uid))fail('permission-denied','You are not in this game.');
+   if(game.phase!=='tutorial')return {phase:game.phase};
+   const votes=game.tutorialSkipVotes||{};
+   const skipCount=game.playerIds.filter(id=>votes[id]===true).length;
+   const endsMs=typeof game.tutorialEndsAt?.toMillis==='function'?game.tutorialEndsAt.toMillis():new Date(game.tutorialEndsAt).getTime();
+   const expired=Number.isFinite(endsMs)&&this.clock()>=endsMs;
+   // Everyone skips together, or the shared timer ends. One vote cannot leave early.
+   if(skipCount<game.playerIds.length&&!expired)return {phase:'tutorial',skipCount};
+   tx.update(gameRef,{phase:'picking',pickEndsAt:new Date(this.clock()+26000)});
+   return {phase:'picking'};
   });
  }
 }

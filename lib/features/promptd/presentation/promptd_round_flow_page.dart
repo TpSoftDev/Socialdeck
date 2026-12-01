@@ -5,8 +5,9 @@ import 'package:socialdeck/design_system/index.dart';
 
 import '../domain/promptd_vote_models.dart';
 import 'reveal/promptd_scenario_reveal_view.dart';
-import 'voting/promptd_voting_phase_view.dart';
+import 'package:socialdeck/features/promptd/presentation/announcement/promptd_announcement_view.dart';
 import 'results/promptd_results_phase_view.dart';
+import 'voting/promptd_voting_phase_view.dart';
 
 class PromptdRoundFlowPage extends StatefulWidget {
   const PromptdRoundFlowPage({
@@ -323,7 +324,10 @@ class _PromptdRoundFlowPageState
   Widget build(BuildContext context) {
     final content = switch (_phase) {
       PromptdScreenPhase.votingIntroduction =>
-        const _VotingIntroduction(),
+        const PromptdAnnouncementView(
+          title: 'Voting Time!',
+          message: 'Choose your favorite submission for each prompt.',
+        ),
 
       PromptdScreenPhase.scenarioReveal =>
         PromptdScenarioRevealView(
@@ -420,81 +424,6 @@ class _PromptdRoundFlowPageState
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _VotingIntroduction extends StatefulWidget {
-  const _VotingIntroduction();
-
-  @override
-  State<_VotingIntroduction> createState() =>
-      _VotingIntroductionState();
-}
-
-class _VotingIntroductionState
-    extends State<_VotingIntroduction>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _opacity;
-  late final Animation<double> _scale;
-
-  @override
-  void initState() {
-    super.initState();
-
-    _controller = AnimationController(
-      vsync: this,
-      duration: SDeckMotionDuration.slow,
-    );
-
-    final curved = CurvedAnimation(
-      parent: _controller,
-      curve: SDeckMotionCurve.easeOut,
-    );
-
-    _opacity = Tween<double>(
-      begin: 0,
-      end: 1,
-    ).animate(curved);
-
-    _scale = Tween<double>(
-      begin: .94,
-      end: 1,
-    ).animate(curved);
-
-    _controller.forward();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: context.semantic.surface,
-      child: SafeArea(
-        child: Center(
-          child: FadeTransition(
-            opacity: _opacity,
-            child: ScaleTransition(
-              scale: _scale,
-              child: Text(
-                'Voting Time!',
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineMedium
-                    ?.copyWith(
-                      color: context.semantic.surface,
-                    ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

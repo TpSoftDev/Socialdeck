@@ -16,14 +16,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:socialdeck/design_system/index.dart';
+import 'package:socialdeck/features/decks/providers/decks_providers.dart';
 import 'package:socialdeck/features/party/domain/party_models.dart';
 import 'package:socialdeck/features/party/providers/party_providers.dart';
 import 'package:socialdeck/features/promptd/domain/promptd_vote_handoff.dart';
 import 'package:socialdeck/features/promptd/presentation/introduction/introduction_phase_view.dart';
+import 'package:socialdeck/features/promptd/presentation/introduction/introduction_tutorial_phase_view.dart';
 import 'package:socialdeck/features/promptd/presentation/promptd_round_flow_page.dart';
 import 'package:socialdeck/features/promptd/presentation/round/round_introduction_phase_view.dart';
 import 'package:socialdeck/features/promptd/presentation/round/selecting_card_phase_view.dart';
 import 'package:socialdeck/features/promptd/presentation/round/waiting_free_phase_view.dart';
+import 'package:socialdeck/features/promptd/presentation/round/waiting_plus_phase_view.dart';
 import 'package:socialdeck/features/promptd/providers/promptd_game_actions_provider.dart';
 import 'package:socialdeck/features/promptd/providers/promptd_game_provider.dart';
 import 'package:socialdeck/shared/providers/auth_state_provider.dart';
@@ -109,6 +112,35 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
 
     if (game != null && game.phase == 'voting' && game.payload.isNotEmpty) {
       if (_voteRound != game.currentRound) {
+    if (game != null && game.phase == 'tutorial') {
+      _followedTutorial = true;
+      _hold?.cancel();
+      final ends = game.tutorialEndsAt;
+      if (ends != null && DateTime.now().isAfter(ends) && !_tutorialClosed) {
+        _tutorialClosed = true;
+        unawaited(
+          ref
+              .read(promptdGameActionsProvider)
+              .closeTutorialIfReady(widget.gameId)
+              .catchError((_) {
+                if (mounted) _tutorialClosed = false;
+              }),
+        );
+      }
+      return Scaffold(
+        backgroundColor: context.semantic.surface,
+        body: SafeArea(child: _tutorialView(game, uid)),
+      );
+    }
+    if (_followedTutorial &&
+        game != null &&
+        game.phase == 'picking' &&
+        _place < 1) {
+      _followedTutorial = false;
+      _place = 1;
+      _advanceRound();
+    }
+
         _voteRound = game.currentRound;
         _voteMatchIndex = 0;
       }
@@ -184,7 +216,11 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
         roundTitle: 'Round ${game?.currentRound ?? 1}',
         opponentName: _opponents(game, uid),
       ),
-      _ => _PickOrWait(
+        roundBody: _roundBody(game?.currentRound ?? 1),
+        opponentName: (game?.currentRound ?? 1) >= 3
+            ? 'Everyone'
+            : _opponents(game, uid),
+        showOpponentProfile: (game?.currentRound ?? 1) < 3,
         gameId: widget.gameId,
         game: game,
         uid: uid,
@@ -199,6 +235,72 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
 
   String _opponents(PromptdGameState? game, String? uid) {
     if (game == null || uid == null) return '';
+  static const _tutorialSlides = <(String, String)>[
+    ('Here are the rules...', 'Quickly summarized.'),
+    ('You get a prompt.', 'You get a bit of time to read it.'),
+    ('Match it with a card.', 'Place a card in the middle before time runs out.'),
+    (
+      'Vote for your favorites.',
+      'Support other players in their battles or be penalized.',
+    ),
+    (
+      'Climb the leaderboard.',
+      'Grow in points and see how you stand amongst your peers.',
+    ),
+    (
+      'Final Tournament',
+      'Play in a bracket tournament against everyone and earn double points.',
+    ),
+  ];
+
+  Widget _tutorialView(PromptdGameState game, String? uid) {
+    final started = game.tutorialStartedAt ?? DateTime.now();
+    final elapsed = DateTime.now().difference(started);
+    final intro = elapsed < const Duration(seconds: 4);
+    final intoTutorial = elapsed - const Duration(seconds: 4);
+    final progress = intro
+        ? 0.0
+        : (intoTutorial.inMilliseconds / 40000).clamp(0.0, 1.0);
+    final beat = intro ? 0 : (progress * 7).floor().clamp(0, 6);
+    final finished = !intro && beat >= 6;
+    final slide = finished ? null : _tutorialSlides[beat.clamp(0, 5)];
+    final players = {
+      for (final match in game.payload)
+        for (final slot in match.slots) slot.playerId,
+    };
+    final skipCount = game.tutorialSkipVotes.length;
+    final voted = uid != null && game.tutorialSkipVotes[uid] == true;
+    final secondsLeft = intro
+        ? 40
+        : (40 - intoTutorial.inSeconds).clamp(0, 40);
+    return IntroductionTutorialPhaseView(
+      showPresents: elapsed >= const Duration(milliseconds: 1200),
+      showArtwork: elapsed >= const Duration(milliseconds: 2400),
+      tutorial: !intro,
+      showChrome: !intro,
+      showTutorial: !intro,
+      showScript: !intro,
+      title: finished ? "Let's get prompting!" : slide!.$1,
+      body: finished ? null : slide!.$2,
+      remainingLabel: intro ? '' : '${secondsLeft}s',
+      progress: progress,
+      skipLabel: 'Skip $skipCount/${players.length}',
+      onSkip: voted
+          ? null
+          : () {
+              ref
+                  .read(promptdGameActionsProvider)
+                  .voteSkipTutorial(widget.gameId);
+            },
+    );
+  }
+
+  String _roundBody(int round) => switch (round) {
+    2 => 'Another chance to enter the lead.',
+    3 => 'Earn double points in a bracket tournament. Make it count!',
+    _ => 'You have 20 seconds to choose and place your card.',
+  };
+
     final party = ref.watch(partyByIdProvider(game.partyId)).asData?.value;
     return game.mine.slots
         .where((slot) => slot.playerId != uid)
@@ -235,6 +337,19 @@ class _PickOrWaitState extends ConsumerState<_PickOrWait> {
   bool _waiting = false;
   Timer? _hold;
 
+  bool _promptReveal = true;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.secondsLeft < 15) {
+      _promptReveal = false;
+      return;
+    }
+    Future<void>.delayed(const Duration(milliseconds: 1600), () {
+      if (mounted) setState(() => _promptReveal = false);
+    });
+  }
   @override
   void dispose() {
     _hold?.cancel();
@@ -316,24 +431,48 @@ class _PickOrWaitState extends ConsumerState<_PickOrWait> {
     final left = widget.secondsLeft;
     if (_waiting) {
       return WaitingFreePhaseView(
+    final plus = ref.watch(isSocialdeckPlusProvider).asData?.value ?? false;
+    if (_waiting) {
+      final roundLabel = 'Round ${game.currentRound}';
+      final versus = 'vs. $opponents';
+      final timerType = left <= 5
+          ? SDeckTimerType.alert
+          : SDeckTimerType.enlarged;
+      if (plus) {
+        return WaitingPlusPhaseView(
+          showChrome: true,
+          showWait: left > 0,
+          showTimesUp: left == 0,
+          round: roundLabel,
+          opposingPlayer: versus,
+          timerValue: '$left',
+          timerType: timerType,
+        );
+      }
+      return WaitingFreePhaseView(
         showChrome: true,
-        showWait: true,
-        round: 'Round ${game.currentRound}',
-        opposingPlayer: 'vs. $opponents',
+        showWait: left > 0,
+        showTimesUp: left == 0,
+        round: roundLabel,
+        opposingPlayer: versus,
         timerValue: '$left',
-        timerType: left <= 5
-            ? SDeckTimerType.alert
-            : SDeckTimerType.enlarged,
-      );
-    }
+        timerType: timerType,
     final bool timesUp = left == 0 && _pose != 1 && _pose != 2 && _pose != 3;
     final tilts = SDeckCardListSheet.designCards;
     return SelectingCardPhaseView(
       showChrome: !timesUp,
-      showChoice: !timesUp,
+    final matchIndex = game.payload.indexWhere(
+      (match) => match.slots.any((slot) => slot.playerId == uid),
+    );
+    return SelectingCardPhaseView(
+      showChrome: !timesUp,
+      showPrompt: _promptReveal && !timesUp,
+      showChoice: !_promptReveal && !timesUp,
       showTimesUp: timesUp,
-      round: 'Round ${game.currentRound}',
-      opposingPlayer: 'vs. $opponents',
+      prompt: promptdPromptLabel(
+        promptId: game.mine.promptId,
+        matchIndex: matchIndex,
+      ),
       timerValue: '$left',
       timerType: left <= 5 ? SDeckTimerType.alert : SDeckTimerType.default_,
       selectedIndex: _pose == 0 ? null : _selected,

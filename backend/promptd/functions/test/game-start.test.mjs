@@ -24,6 +24,7 @@ function approvedSession(owner){
 }
 function recordingDb(party){
  const created=[];
+ const updates=[];
  const docs={
   'parties/123456':party,
   'parties/123456/aiSetup/current':{revision:1,sessionId:'sess',savedBy:party.hostId,settings:{rounds:party.game.rounds}},
@@ -34,9 +35,9 @@ function recordingDb(party){
   get:async ref=>({data:()=>docs[ref]??null}),
   create:(ref,value)=>created.push([ref,value]),
   set(){},
-  update(){},
+  update:(ref,value)=>updates.push([ref,value]),
  };
- return {created,db:{doc:path=>path,runTransaction:action=>action(tx)}};
+ return {created,updates,db:{doc:path=>path,runTransaction:action=>action(tx)}};
 }
 test('start writes the circle matches for a pair room and a throuple room',async()=>{
  const four=recordingDb(readyParty(['host','b','c','d']));
@@ -44,6 +45,7 @@ test('start writes the circle matches for a pair room and a throuple room',async
  const fourGame=four.created.find(([path])=>path===`promptdGames/${fourId}`)?.[1];
  assert.equal(fourGame.phase,'picking');
  assert.equal(fourGame.pickEndsAt.getTime(),31_000);
+ assert.deepEqual(four.updates.find(([path])=>path==='parties/123456')?.[1],{phase:'playing',activeGameId:fourId,updatedAt:new Date(1_000)});
  assert.deepEqual(four.created.filter(([path])=>path.includes('/matches/')).map(([,value])=>value.players),[['host','d'],['b','c']]);
  assert.ok(four.created.some(([path])=>path===`promptdGameplay/${fourId}`));
  const five=recordingDb(readyParty(['host','b','c','d','e']));
@@ -90,6 +92,50 @@ test('reopening during playing returns the existing gameId without resetting pic
   const result = await new GameStartService(db, () => 12_000).start('host', '123456');
   assert.equal(result.gameId, 'existing-game');
   assert.equal(created.length, 0);
+});
+
+test('tutorial on waits for every skip or the shared timer before picking', async () => {
+  const run = recordingDb({ ...readyParty(['host', 'b', 'c', 'd']), tutorialEnabled: true });
+  const { gameId } = await new GameStartService(run.db, () => 1_000).start('host', '123456');
+  const game = run.created.find(([path]) => path === `promptdGames/${gameId}`)?.[1];
+  assert.equal(game.phase, 'tutorial');
+  assert.equal(game.tutorialEndsAt.getTime(), 45_000);
+  assert.equal(game.pickEndsAt, undefined);
+
+  function tutorialDb(votes, endsAt) {
+    const updates = [];
+    const stored = {
+      playerIds: ['p1', 'p2', 'p3', 'p4'],
+      phase: 'tutorial',
+      tutorialSkipVotes: votes,
+      tutorialEndsAt: { toMillis: () => endsAt },
+    };
+    const db = {
+      doc: () => 'game',
+      runTransaction: action => action({
+        get: async () => ({ data: () => stored }),
+        update: (ref, patch) => {
+          updates.push(patch);
+          Object.assign(stored, patch);
+        },
+      }),
+    };
+    return { db, updates };
+  }
+
+  const waiting = tutorialDb({ p1: true }, 50_000);
+  const held = await new GameStartService(waiting.db, () => 2_000).closeTutorial('p1', 'game');
+  assert.equal(held.phase, 'tutorial');
+  assert.equal(waiting.updates.length, 0);
+
+  const skipped = tutorialDb({ p1: true, p2: true, p3: true, p4: true }, 50_000);
+  const begun = await new GameStartService(skipped.db, () => 2_000).closeTutorial('p2', 'game');
+  assert.equal(begun.phase, 'picking');
+  assert.equal(skipped.updates[0].pickEndsAt.getTime(), 28_000);
+
+  const timed = tutorialDb({ p1: true }, 2_000);
+  const expired = await new GameStartService(timed.db, () => 2_000).closeTutorial('p3', 'game');
+  assert.equal(expired.phase, 'picking');
 });
 
 test('closePick flips picking to voting only when all slots are filled or pickEndsAt arrives', async () => {

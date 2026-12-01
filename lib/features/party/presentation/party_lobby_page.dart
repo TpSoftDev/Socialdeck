@@ -1,5 +1,6 @@
 import 'package:socialdeck/features/promptd/data/game_preparation_repository.dart';
 import 'package:socialdeck/features/promptd/presentation/promptd_play_page.dart';
+import 'package:socialdeck/features/promptd/presentation/ready/ready_phase_view.dart';
 import 'package:flutter/material.dart';
 import 'package:socialdeck/features/games/providers/custom_party_preview.dart';
 import 'package:socialdeck/features/games/presentation/pages/party_topics_examples_dialog.dart';
@@ -69,23 +70,7 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
       final result = await repository.call('startPromptdGame', partyId);
       final gameId = result['gameId'] as String?;
       if (!mounted || gameId == null || gameId.isEmpty) return;
-      await Navigator.of(context, rootNavigator: true).push(
-        PageRouteBuilder<void>(
-          transitionDuration: SDeckMotionDuration.normal,
-          reverseTransitionDuration: SDeckMotionDuration.normal,
-          pageBuilder: (context, animation, secondaryAnimation) =>
-              PromptdPlayPage(gameId: gameId),
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            return FadeTransition(
-              opacity: CurvedAnimation(
-                parent: animation,
-                curve: SDeckMotionCurve.easeIn,
-              ),
-              child: child,
-            );
-          },
-        ),
-      );
+      await _openGameplay(gameId);
     } catch (error) {
       if (mounted) {
         _showToast(
@@ -98,6 +83,26 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
       repository.close();
       if (mounted) setState(() => _startingGame = false);
     }
+  }
+
+  Future<void> _openGameplay(String gameId) {
+    return Navigator.of(context, rootNavigator: true).push(
+      PageRouteBuilder<void>(
+        transitionDuration: SDeckMotionDuration.normal,
+        reverseTransitionDuration: SDeckMotionDuration.normal,
+        pageBuilder: (context, animation, secondaryAnimation) =>
+            PromptdPlayPage(gameId: gameId),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          return FadeTransition(
+            opacity: CurvedAnimation(
+              parent: animation,
+              curve: SDeckMotionCurve.easeIn,
+            ),
+            child: child,
+          );
+        },
+      ),
+    );
   }
 
   // A missing party is a toast, then Home. Not a custom screen.
@@ -194,18 +199,61 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
                     )['$uid:${party.id}'];
             final host = party.hostId == uid;
             final lobby = party.phase == PartyPhase.lobby;
+            // A later lobby (after the game) must be able to enter again.
+            if (lobby && _rejoinedGame && !_startingGame) {
+              _rejoinedGame = false;
+            }
+            final activeGameId = party.activeGameId;
             if (party.game?.id == 'promptd' &&
-                host &&
                 party.phase == PartyPhase.playing &&
                 !_rejoinedGame &&
                 !_startingGame) {
-              _rejoinedGame = true;
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) _startGameplay(party.id);
-              });
+              if (activeGameId != null && activeGameId.isNotEmpty) {
+                _rejoinedGame = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _openGameplay(activeGameId);
+                });
+              } else if (host) {
+                // Older games started before activeGameId existed.
+                _rejoinedGame = true;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _startGameplay(party.id);
+                });
+              }
             }
             final me = party.members[uid]!;
             final ready = party.isReady(uid);
+            if (host && ready && lobby && party.game?.id == 'promptd') {
+              final readyCount =
+                  party.members.keys.where(party.isReady).length;
+              return Scaffold(
+                backgroundColor: context.semantic.surface,
+                body: SafeArea(
+                  child: ReadyPhaseView(
+                    readyCount: readyCount,
+                    playerCount: party.members.length,
+                    tutorialEnabled: party.tutorialEnabled,
+                    onTutorialChanged: (enabled) {
+                      command((actions) => actions.setTutorialEnabled(party.id, enabled));
+                    },
+                    onButtonPressed:
+                        busy
+                            ? null
+                            : () => command(
+                              (actions) => actions.setReady(party.id, false),
+                            ),
+                    onStart:
+                        !busy && party.canStart
+                            ? () {
+                              if (party.game?.id == 'promptd') {
+                                _startGameplay(party.id);
+                              }
+                            }
+                            : null,
+                  ),
+                ),
+              );
+            }
             final handSnapshot = ref.watch(partyHandProvider(party.id));
             final hand = handSnapshot.asData?.value;
             final currentHand = hand?.revision == party.revision ? hand : null;
@@ -363,6 +411,7 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
                           }
                         }
                         : null,
+                showStart: party.game?.id != 'promptd',
               ),
             );
           },

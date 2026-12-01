@@ -54,6 +54,9 @@ abstract class PartyRepository {
   /// Mark yourself ready only after selecting the required cards.
   Future<void> setReady(String partyId, bool ready);
 
+  /// Host sets the shared in-game tutorial without clearing hands.
+  Future<void> setTutorialEnabled(String partyId, bool enabled);
+
   /// Host-only transition once everyone is ready.
   Future<void> startGame(String partyId);
 

@@ -80,6 +80,8 @@ class PartyActionsNotifier extends StateNotifier<PartyActionState> {
       _command(() => _repository.selectCards(id, cardIds));
   Future<bool> setReady(String id, bool ready) =>
       _command(() => _repository.setReady(id, ready));
+  Future<bool> setTutorialEnabled(String id, bool enabled) =>
+      _command(() => _repository.setTutorialEnabled(id, enabled));
   Future<bool> startGame(String id) =>
       _command(() => _repository.startGame(id));
   Future<bool> invitePlayer(String id, String uid) =>

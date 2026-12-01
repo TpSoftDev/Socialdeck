@@ -18,6 +18,18 @@ import 'package:socialdeck/design_system/index.dart';
 import 'package:socialdeck/features/promptd/domain/promptd_room_fixture.dart';
 import 'package:socialdeck/features/promptd/domain/promptd_vote_models.dart';
 
+//-------------------------- promptdPromptLabel ----------------------------//
+/// Real prompt text when the worker has filled [promptId]. Otherwise
+/// Prompt 1, Prompt 2, and so on. A missing match index is a dash.
+String promptdPromptLabel({
+  required String promptId,
+  required int matchIndex,
+}) {
+  if (promptId.isNotEmpty) return promptId;
+  if (matchIndex < 0) return '—';
+  return 'Prompt ${matchIndex + 1}';
+}
+
 //-------------------------- promptdScenarioFromMatch -----------------------//
 /// Builds a [PromptdScenario] for one placed match (2 or 3 submissions).
 PromptdScenario promptdScenarioFromMatch({
@@ -39,7 +51,10 @@ PromptdScenario promptdScenarioFromMatch({
 
   return PromptdScenario(
     id: id,
-    prompt: match.promptId.isEmpty ? 'Round $roundNumber' : match.promptId,
+    prompt: promptdPromptLabel(
+      promptId: match.promptId,
+      matchIndex: matchIndex,
+    ),
     roundNumber: roundNumber,
     submissions: [
       for (var i = 0; i < match.slots.length; i++)
