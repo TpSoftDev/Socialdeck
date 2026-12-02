@@ -77,7 +77,7 @@ void main() {
       await tester.pumpAndSettle();
       router.push('/dev/tools/party/live');
       await tester.pumpAndSettle();
-      await tester.tap(find.text("Alex's Party"));
+      await tester.tap(find.text('Your Party'));
       await tester.pumpAndSettle();
       expect(find.text('Live lobby'), findsOneWidget);
       expect(tester.takeException(), isNull);

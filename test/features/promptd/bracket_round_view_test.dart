@@ -44,7 +44,7 @@ void main() {
     expect(find.byType(SDeckPlayingCard), findsNothing);
     expect(tester.getSize(find.byType(SDeckSpeechBubble)), const Size(370, 116));
     final Text text = tester.widget<Text>(find.text(_prompt));
-    expect(text.style?.color, SDeckBaseColors.coolGray[900]);
+    expect(text.style?.color, SDeckBrandColors.coolGrayDarkest(Brightness.dark));
     final Container bubble = tester.widget<Container>(
       find.descendant(
         of: find.byType(SDeckSpeechBubble),

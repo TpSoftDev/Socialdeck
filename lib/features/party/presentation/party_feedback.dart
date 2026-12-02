@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:socialdeck/design_system/index.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -40,28 +41,54 @@ void partyToast(BuildContext context, String message) {
   final overlay = Overlay.maybeOf(context);
   if (overlay == null) return;
   late OverlayEntry entry;
+  void dismiss() {
+    if (entry.mounted) entry.remove();
+  }
   entry = OverlayEntry(
-    builder: (context) => Positioned(
-      top: MediaQuery.paddingOf(context).top + SDeckSpace.padding12,
-      left: SDeckSpace.padding16,
-      right: SDeckSpace.padding16,
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: SDeckToast(
-          status: SDeckToastStatus.error,
-          title: 'Party',
-          description: message,
-          onDismiss: () {
-            if (entry.mounted) entry.remove();
-          },
-        ),
+    builder: (context) => _PartyToast(message: message, onDismiss: dismiss),
+  );
+  overlay.insert(entry);
+}
+
+class _PartyToast extends StatefulWidget {
+  const _PartyToast({required this.message, required this.onDismiss});
+  final String message;
+  final VoidCallback onDismiss;
+
+  @override
+  State<_PartyToast> createState() => _PartyToastState();
+}
+
+class _PartyToastState extends State<_PartyToast> {
+  Timer? _dismissTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _dismissTimer = Timer(SDeckMotionDuration.wait, widget.onDismiss);
+  }
+
+  @override
+  void dispose() {
+    _dismissTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    top: MediaQuery.paddingOf(context).top + SDeckSpace.padding12,
+    left: SDeckSpace.padding16,
+    right: SDeckSpace.padding16,
+    child: Align(
+      alignment: Alignment.topCenter,
+      child: SDeckToast(
+        status: SDeckToastStatus.error,
+        title: 'Party',
+        description: widget.message,
+        onDismiss: widget.onDismiss,
       ),
     ),
   );
-  overlay.insert(entry);
-  Future<void>.delayed(SDeckMotionDuration.wait, () {
-    if (entry.mounted) entry.remove();
-  });
 }
 
 /// The dialog owns its controller until its route is disposed.

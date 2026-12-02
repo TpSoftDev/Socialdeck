@@ -40,8 +40,8 @@ void main() {
       } else {
         expect(find.text(state == 'missing'
             ? 'This party is no longer available.' : 'You are no longer in this party.'), findsOneWidget);
-        await tester.tap(find.text('Home'));
-        await tester.pumpAndSettle();
+        // Missing/removed parties return home automatically, with feedback.
+        expect(find.text('Home'), findsNothing);
       }
       expect(find.text('Home destination'), findsOneWidget);
       expect(tester.takeException(), isNull);

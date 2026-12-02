@@ -241,3 +241,49 @@ To verify your setup is working:
 - [Riverpod Documentation](https://riverpod.dev/)
 - [Firebase Documentation](https://firebase.google.com/docs)
 - [GoRouter Documentation](https://pub.dev/packages/go_router)
+
+
+## Real Firebase multiplayer testing (4–8 players)
+
+Each teammate uses their own eight accounts, so testing does not reset another
+teammate's party or decks. Requires Node.js 22+, Flutter, and an Android emulator
+or iOS simulator already configured for the app.
+
+From the repository root, run:
+
+```sh
+node tool/setup-test-players.mjs
+```
+
+For iOS, add `--platform ios`. The command creates eight accounts in
+`socialdeck-dev` using normal Firebase sign-up and owner-authorized profile writes.
+It requires no service-account key or Firebase Admin access. It saves passwords
+outside the checkout at `~/.socialdeck/test-players/socialdeck-dev/` and prints a
+`flutter run --dart-define-from-file="..."` command. Run that exact command; add
+`-d DEVICE_ID` if needed. Do not commit or share the credential files or test APK.
+
+Re-running setup reuses the same identities and leaves existing profiles, decks,
+cards and parties untouched. Keep the local files: they are the recovery credentials
+for these test-only accounts. If setup is interrupted or Firebase rate-limits it,
+run the same command later to resume; do not delete the roster to start over.
+An email address ending in `example.invalid` is intentionally a test-only identity,
+not an inbox. This does not modify Firebase security rules or grant admin privileges.
+
+Sign in with your normal development account first (or finish normal sign-up),
+then open **Profile → Dev Tools → Prompt'd Dev → Host Lobby Test**:
+
+1. Choose 4–8 players. All eight are provisioned regardless of the selected count.
+2. **Start fresh at Home** makes the selected test players leave their previous
+   parties, then opens Home as the host. Their saved decks remain.
+3. Create a party as host; use the top player buttons to join each other player
+   with the party code, choose cards and ready up.
+4. **Resume switcher** preserves existing parties and saved navigation. Switching
+   players never pauses the shared game clock.
+
+This tests the real app and online Firebase backend. AI calls use the project's
+normal AI billing/access settings. Card selection is 20 seconds, voting 15 seconds.
+Use separate emulators/devices when simultaneous input is needed. The switcher
+is restricted to debug builds on `socialdeck-dev`; a full rebuild is required to
+add the local definitions (hot reload is insufficient).
+
+Setup regression checks: `node --test tool/setup-test-players.test.mjs`.

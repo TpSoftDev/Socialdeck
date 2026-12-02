@@ -156,13 +156,15 @@ test('openPick starts a 20s clock once the hand is showing', async () => {
     }),
   };
   const first = await new GameStartService(db, () => 10_000).openPick('p1', 'g1');
-  assert.equal(first.pickEndsAt.getTime(), 30_000);
+  assert.equal(first.pickEndsAt.getTime(), 34_000);
+  assert.equal(first.pickOpensAt.getTime(), 14_000);
+  assert.equal(first.pickEndsAt - first.pickOpensAt, 20_000);
   const second = await new GameStartService(db, () => 12_000).openPick('p2', 'g1');
-  assert.equal(second.pickEndsAt.getTime(), 30_000);
+  assert.equal(second.pickEndsAt.getTime(), 34_000);
   assert.equal(updates.length, 1);
 });
 
-test('closePick flips picking to voting only when all slots are filled or pickEndsAt arrives', async () => {
+test('closePick waits for the deadline even when every player has chosen', async () => {
   function closeDb(game, matches) {
     const updates = [];
     const gameRef = {
@@ -200,18 +202,20 @@ test('closePick flips picking to voting only when all slots are filled or pickEn
   assert.deepEqual(await new GameStartService(early.db, () => 10_000).closePick('p1', 'g1'), { phase: 'picking' });
   assert.equal(early.updates.length, 0);
 
-  // All slots filled before deadline -> voting
+  // Every player can still change their choice before the shared deadline.
   const filled = closeDb(baseGame, fullMatches);
-  assert.deepEqual(await new GameStartService(filled.db, () => 10_000).closePick('p1', 'g1'), { phase: 'voting' });
-  assert.equal(filled.updates[0].phase, 'voting');
-  assert.equal(filled.updates[0].currentVoteMatchId, 'r1m1');
-  assert.equal(filled.updates[0].voteEndsAt.getTime(), 25_000);
+  assert.deepEqual(await new GameStartService(filled.db, () => 20_999).closePick('p1', 'g1'), { phase: 'picking' });
+  assert.equal(filled.updates.length, 0);
+  assert.deepEqual(await new GameStartService(filled.db, () => 21_000).closePick('p1', 'g1'), { phase: 'picking' });
+  assert.deepEqual(await new GameStartService(filled.db, () => 25_999).closePick('p1', 'g1'), { phase: 'picking' });
+  assert.deepEqual(await new GameStartService(filled.db, () => 26_000).closePick('p1', 'g1'), { phase: 'voting' });
+  assert.equal(filled.updates[0].voteEndsAt-filled.updates[0].voteOpensAt,15_000);
 
   // Deadline reached with an empty slot -> voting
   const timedOut = closeDb(baseGame, openMatches);
-  assert.deepEqual(await new GameStartService(timedOut.db, () => 21_000).closePick('p1', 'g1'), { phase: 'voting' });
+  assert.deepEqual(await new GameStartService(timedOut.db, () => 26_000).closePick('p1', 'g1'), { phase: 'voting' });
   assert.equal(timedOut.updates[0].phase, 'voting');
-  assert.equal(timedOut.updates[0].voteEndsAt.getTime(), 36_000);
+  assert.equal(timedOut.updates[0].voteEndsAt.getTime(), 56_000);
 });
 
 test('closeVote locks a match when the clock ends, even with a missing ballot', async () => {
@@ -407,14 +411,14 @@ test('a locked round opens the next pick, and the last round is Final Two', asyn
   const gameUpdate = next.updates.find(([ref]) => ref === 'promptdGames/game')?.[1];
   assert.equal(gameUpdate.phase, 'picking');
   assert.equal(gameUpdate.currentRound, 2);
-  assert.equal(gameUpdate.pickEndsAt.getTime(), 25_000);
+  assert.equal(gameUpdate.pickEndsAt, null);
 
   const last = roundDb(3, 3);
   const done = await new GameStartService(last.db, () => 5_000).closeVote('a', 'game');
   assert.deepEqual(done, { phase: 'final-two' });
 });
 
-test('a new round gets a fresh unexpired pickEndsAt', async () => {
+test('a new round waits for its introduction before opening the reading clock', async () => {
   const updates = [];
   const docs = {
     'promptdGames/game': {
@@ -444,9 +448,8 @@ test('a new round gets a fresh unexpired pickEndsAt', async () => {
   const opened = await new GameStartService(db, () => clock).closeVote('a', 'game');
   assert.deepEqual(opened, { phase: 'picking', currentRound: 2 });
   const gameUpdate = updates.find(([ref]) => ref === 'promptdGames/game')?.[1];
-  assert.equal(gameUpdate.pickEndsAt.getTime(), clock + 20_000);
-  assert.ok(gameUpdate.pickEndsAt.getTime() > clock);
-  assert.notEqual(gameUpdate.pickEndsAt.getTime(), 1_000);
+  assert.equal(gameUpdate.pickEndsAt, null);
+  assert.equal(gameUpdate.pickOpensAt, null);
 });
 
 test('finalized pair sides are length 2 and a throuple keeps three players on display', () => {
@@ -505,7 +508,7 @@ test('two ballots in one transaction both remain, and a late vote does not rewri
     set: (ref, value) => sets.push([ref, value]),
   };
   const db = { doc: path => path, runTransaction: action => action(tx) };
-  const service = new GameStartService(db, () => 500);
+  const service = new GameStartService(db, () => 1_000);
   await tx.update('promptdGames/game/matches/r1m1', { 'votes.c': 'a', 'votes.d': 'b' });
   assert.deepEqual(docs['promptdGames/game/matches/r1m1'].votes, { c: 'a', d: 'b' });
   await service.closeVote('c', 'game');
@@ -620,4 +623,85 @@ test('castVote stores one ballot for the signed-in voter', async () => {
     error => error.code === 'permission-denied',
   );
   assert.equal(writes.length, 2);
+});
+
+
+test('vote opening time rejects early ballots and permits the full voting window', async () => {
+ const writes=[];
+ const docs={
+  'promptdGames/g':{playerIds:['a','b','c','d'],phase:'voting',currentRound:1,currentVoteMatchId:'r1m1',voteOpensAt:new Date(15000),voteEndsAt:new Date(30000)},
+  'promptdGames/g/matches/r1m1':{round:1,players:['a','b']}
+ };
+ const db={doc:p=>p,runTransaction:fn=>fn({getAll:async(...refs)=>refs.map(p=>({data:()=>docs[p]})),update:(...args)=>writes.push(args),set:()=>{}})};
+ const ballot={gameId:'g',round:1,matchId:'r1m1',voterPlayerId:'c',submissionPlayerId:'a'};
+ await assert.rejects(new GameStartService(db,()=>14999).castVote('c',ballot),e=>e.code==='failed-precondition');
+ assert.equal(writes.length,0);
+ await new GameStartService(db,()=>15000).castVote('c',ballot);
+ await new GameStartService(db,()=>29999).castVote('c',ballot);
+ await assert.rejects(new GameStartService(db,()=>30000).castVote('c',ballot),e=>e.code==='failed-precondition');
+ assert.equal(writes.length,2);
+});
+
+
+test('all ballots submitted still waits until the exact voting deadline', async () => {
+ const writes=[];
+ const game={playerIds:['a','b','c','d'],phase:'voting',currentRound:1,currentVoteMatchId:'r1m1',voteOpensAt:new Date(15000),voteEndsAt:new Date(30000)};
+ const match={round:1,players:['a','b'],votes:{c:'a',d:'b'}};
+ const db={doc:p=>p,runTransaction:fn=>fn({get:async p=>({data:()=>p.endsWith('r1m1')?match:game}),update:(...args)=>writes.push(args)})};
+ for(const now of [15000,20000,29999]) {
+  const result=await new GameStartService(db,()=>now)._lockCurrentMatch('c','g');
+  assert.equal(result.waitMs,30000-now);
+  assert.equal(writes.length,0);
+ }
+ const closed=await new GameStartService(db,()=>30000)._lockCurrentMatch('c','g');
+ assert.equal(closed.matchId,'r1m1');
+ assert.deepEqual(writes,[['promptdGames/g/matches/r1m1',{voteLocked:true}]]);
+});
+
+test('test games keep thirty-second picking and voting clocks separate from reveals',async()=>{
+ const fixture=recordingDb(readyParty(['host','b','c','d']));
+ const {gameId}=await new GameStartService(fixture.db,()=>1000).start('host','123456',30);
+ const game=fixture.created.find(([p])=>p===`promptdGames/${gameId}`)[1];
+ assert.equal(game.actionSeconds,30);
+ let now=1000;
+ const match={players:['host','b'],picks:{host:'x',b:'y'}};
+ const ref={collection:()=>({where:()=>({matches:true})})};
+ const db={doc:()=>ref,runTransaction:fn=>fn({get:async r=>r.matches?{docs:[{id:'r1m1',data:()=>match}]}:{data:()=>game},update:(_,patch)=>Object.assign(game,patch)})};
+ const service=new GameStartService(db,()=>now);
+ await service.openPick('host','g');
+ assert.equal(game.pickOpensAt.getTime(),5000);
+ assert.equal(game.pickEndsAt-game.pickOpensAt,30000);
+ now=34999;await service.closePick('host','g');assert.equal(game.phase,'picking');
+ now=35000;await service.closePick('host','g');assert.equal(game.phase,'picking');
+ now=40000;await service.closePick('host','g');assert.equal(game.phase,'voting');
+ assert.equal(game.voteOpensAt.getTime()-now,18000);
+ assert.equal(game.voteEndsAt-game.voteOpensAt,30000);
+});
+
+function finishedFixture(){
+ const party=readyParty(['host','p2','p3','p4']);party.phase='playing';party.activeGameId='old';
+ const game={partyId:'123456',playerIds:party.memberIds,phase:'standings',currentRound:1,roundAmount:1,standingsStartedAt:new Date(0),standings:[]};
+ const docs={'parties/123456':party,'promptdGames/old':game};
+ const db={doc:path=>path,runTransaction:fn=>fn({get:async ref=>({data:()=>docs[ref]}),update:(ref,value)=>Object.assign(docs[ref],value),delete:ref=>delete docs[ref]})};
+ return {db,party,game};
+}
+test('conclusion refuses early requests, nonmembers and player replay',async()=>{
+ const f=finishedFixture();
+ await assert.rejects(()=>new GameStartService(f.db,()=>100).finish('host','old','replay'));
+ await assert.rejects(()=>new GameStartService(f.db,()=>30000).finish('outsider','old','lobby'));
+ await assert.rejects(()=>new GameStartService(f.db,()=>30000).finish('p2','old','replay'));
+ assert.equal(f.party.phase,'playing');
+});
+test('return preserves settings and cards, clears ready, and retry cannot reset a new game',async()=>{
+ const f=finishedFixture(),service=new GameStartService(f.db,()=>30000);
+ await service.finish('p2','old','lobby');
+ assert.equal(f.party.phase,'lobby');assert.equal(f.party.game.rounds,1);
+ assert.equal(f.party.members.p2.cardCount,7);assert.equal(f.party.members.p2.ready,false);
+ f.party.phase='playing';f.party.activeGameId='new';
+ await service.finish('p2','old','lobby');assert.equal(f.party.activeGameId,'new');assert.equal(f.party.phase,'playing');
+});
+test('replay preserves ready selections for fresh start',async()=>{
+ const f=finishedFixture();await new GameStartService(f.db,()=>30000).finish('host','old','replay');
+ assert.equal(f.game.phase,'completed');assert.equal(f.party.members.host.ready,true);
+ assert.equal(f.party.members.p2.cardCount,7);
 });

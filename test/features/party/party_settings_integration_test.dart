@@ -309,7 +309,12 @@ void main() {
         );
       }
       await tester.pumpAndSettle();
-      expect(tester.widget<SDeckSolidButton>(saveButton).enabled, isFalse);
+      if (change == 'revision') {
+        expect(tester.widget<SDeckSolidButton>(saveButton).enabled, isFalse);
+      } else {
+        expect(saveButton, findsNothing);
+        expect(find.text('Home'), findsOneWidget);
+      }
       callback();
       await tester.pumpAndSettle();
       expect(repo.games, isEmpty);

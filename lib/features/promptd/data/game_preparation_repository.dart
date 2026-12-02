@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
@@ -9,7 +10,11 @@ class GamePreparationRepository {
   GamePreparationRepository({http.Client? client})
     : _client = client ?? http.Client();
   final http.Client _client;
-  Future<Map<String, dynamic>> call(String function, String partyId) async {
+  Future<Map<String, dynamic>> call(
+    String function,
+    String partyId, {
+    Map<String, dynamic>? data,
+  }) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw StateError('Sign in to start the game.');
     final projectId = FirebaseAuth.instance.app.options.projectId;
@@ -22,10 +27,27 @@ class GamePreparationRepository {
             'Authorization': 'Bearer $token',
           },
           body: jsonEncode({
-            'data': {'partyId': partyId},
+            'data':
+                data ??
+                {
+                  'partyId': partyId,
+                  if (function == 'startPromptdGame' &&
+                      kDebugMode &&
+                      const bool.fromEnvironment('PROMPTD_TEST_30_SECONDS'))
+                    'testActionSeconds': 30,
+                },
           }),
         )
-        .timeout(const Duration(seconds: 15));
+        .timeout(
+          Duration(
+            seconds:
+                function == 'ensurePromptdPreparation'
+                    ? 540
+                    : function == 'getPromptdServerTime'
+                    ? 5
+                    : 15,
+          ),
+        );
     if (FirebaseAuth.instance.currentUser?.uid != user.uid) {
       throw StateError('Account changed.');
     }

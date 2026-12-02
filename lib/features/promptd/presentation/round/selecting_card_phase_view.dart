@@ -333,8 +333,8 @@ Widget _fade({required bool visible, required Widget child}) {
     ignoring: !visible,
     child: AnimatedOpacity(
       opacity: visible ? 1 : 0,
-      duration: SDeckMotionDuration.normal,
-      curve: SDeckMotionCurve.easeIn,
+      duration: const Duration(milliseconds: 500),
+      curve: SDeckMotionCurve.easeInOut,
       child: child,
     ),
   );

@@ -1,3 +1,6 @@
+import { GameplayPrompts } from './gameplay.mjs';
+import { FastGameplayPromptProvider } from './fast-gameplay-provider.mjs';
+import { deliverGameplay, publishCurrentPrompts } from './gameplay-delivery.mjs';
 import { initializeApp, getApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { onCall, HttpsError } from 'firebase-functions/v2/https';
@@ -39,6 +42,11 @@ async function safe(action) {
     throw new HttpsError('internal', 'The prompt service could not complete this request. Please retry.');
   }
 }
+export const getPromptdServerTime = onCall({ ...options, invoker: 'public' }, request => safe(async () => {
+  uidOf(request);
+  return { serverTimeMs: Date.now() };
+}));
+
 export const getPromptConfiguration = onCall(options, request => safe(async () => {
   uidOf(request); validate('configurationRequest', request.data);
   return { contractVersion: 1, groups: config.groups, more: config.more, less: config.less, styles: Object.fromEntries(Object.entries(config.styles).map(([id, { label, desc, icon }]) => [id, { label, desc, icon }])), reasons: config.reasons };
@@ -62,10 +70,18 @@ function gameplayFirestore() {
 async function gameplayAction(request, method) {
   const { GameStartService } = await import('./game-start.mjs');
   const data = request.data;
-  if (!data || Object.keys(data).some(k => k !== 'partyId')) {
+  if (!data || Object.keys(data).some(k => k !== 'partyId' && !(method === 'start' && k === 'testActionSeconds'))) {
     throw new HttpsError('invalid-argument', 'Only partyId is accepted.');
   }
-  return safe(() => new GameStartService(gameplayFirestore())[method](uidOf(request), data.partyId));
+  const uid=uidOf(request);
+  let testSeconds=null;
+  if(data.testActionSeconds!=null){
+    const testers=(process.env.PROMPTD_TIMING_TESTERS||'').split(',');
+    if(process.env.GCLOUD_PROJECT!=='socialdeck-dev'||data.testActionSeconds!==30||!testers.includes(uid))
+      throw new HttpsError('permission-denied','Test timing is restricted to configured development accounts.');
+    testSeconds=30;
+  }
+  return safe(() => new GameStartService(gameplayFirestore())[method](uid, data.partyId,testSeconds));
 }
 async function localGameAction(request, method) {
   if (!emulator || process.env.GCLOUD_PROJECT !== 'demo-socialdeck-gameplay') {
@@ -113,7 +129,10 @@ export const closePromptdVote = onCall(options, request => {
   }
   return safe(async () => {
     const { GameStartService } = await import('./game-start.mjs');
-    return new GameStartService(gameplayFirestore()).closeVote(uidOf(request), data.gameId);
+    const db=gameplayFirestore();
+    const result=await new GameStartService(db).closeVote(uidOf(request), data.gameId);
+    await publishCurrentPrompts(db,data.gameId);
+    return result;
   });
 });
 export const castPromptdVote = onCall(options, request => {
@@ -126,4 +145,36 @@ export const castPromptdVote = onCall(options, request => {
     const { GameStartService } = await import('./game-start.mjs');
     return new GameStartService(gameplayFirestore()).castVote(uidOf(request), data);
   });
+});
+
+// Authenticated callable awaits generation on the server. The app watches
+// Firestore while this request runs, so changing the visible player is harmless.
+export const ensurePromptdPreparation = onCall({...options,secrets:[apiKey],timeoutSeconds:540,concurrency:3,invoker:'public'}, request => safe(async()=>{
+ const uid=uidOf(request),partyId=request.data?.partyId;
+ if(typeof partyId!=='string'||!/^\d{6}$/.test(partyId)||Object.keys(request.data).some(k=>k!=='partyId'))throw new HttpsError('invalid-argument','Only partyId is accepted.');
+ const db=getFirestore();
+ const party=(await db.doc(`parties/${partyId}`).get()).data();
+ if(!party?.memberIds?.includes(uid)||party.phase!=='playing')throw new HttpsError('permission-denied','Join this game first.');
+ const id=party.activeGameId;
+ const record=(await db.doc(`promptdGameplay/${id}`).get()).data();
+ if(!record?.value)throw new HttpsError('failed-precondition','AI job unavailable. Start a new game.');
+ const provider=new FastGameplayPromptProvider({apiKey:apiKey.value(),model:model.value(),thinking:'low'});
+ const worker=new GameplayPrompts({store:new FirestoreStore(db),generator:new PromptService({store:null,provider})});
+ for(let attempt=0;attempt<3;attempt++){
+  try { await deliverGameplay(db,worker,id); return {gameId:id,status:(await worker.read(id))?.status}; }
+  catch(error){
+   if(error.code==='aborted')return {gameId:id,status:'preparing'};
+   if(attempt===2)throw error;
+   await new Promise(resolve=>setTimeout(resolve,1000));
+  }
+ }
+}));
+
+export const finishPromptdGame = onCall(options, request => {
+ const data=request.data;
+ if(!data||Object.keys(data).some(k=>!['gameId','mode'].includes(k)))throw new HttpsError('invalid-argument','Only gameId and mode are accepted.');
+ return safe(async()=>{
+  const {GameStartService}=await import('./game-start.mjs');
+  return new GameStartService(gameplayFirestore()).finish(uidOf(request),data.gameId,data.mode);
+ });
 });

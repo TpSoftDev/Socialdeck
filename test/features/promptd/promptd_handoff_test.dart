@@ -17,6 +17,102 @@ import 'package:socialdeck/features/promptd/presentation/voting/promptd_voting_p
 
 //--------------------------------- Tests ---------------------------------//
 void main() {
+  testWidgets('test voting screen displays the server-supplied thirty-second clock', (tester) async {
+    final scenario=promptdScenarioFromMatch(match:PromptdRoomFixture.four().payload.first,
+      roundNumber:1,matchIndex:0,brightness:Brightness.light);
+    await _pump(tester,PromptdVotingPhaseView(scenario:scenario,remainingSeconds:30));
+    expect(find.text('30'),findsOneWidget);
+  });
+  testWidgets('live flow waits for finalized data and catches up after switching players', (tester) async {
+    final scenario = promptdScenarioFromMatch(match: PromptdRoomFixture.four().payload.first,
+      roundNumber: 1, matchIndex: 0, brightness: Brightness.light);
+    Widget flow(DateTime? started) => PromptdRoundFlowPage(
+      scenario: scenario, requireFinalizedResults: true,
+      resultsStartedAt: started,
+      results: const PromptdRoundResults(entries: [], playerScoreChange: 10),
+      secondsLeft: 0,
+      presentationStartedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+    );
+    await _pump(tester, flow(null));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(PromptdResultsPhaseView), findsNothing);
+    await _pump(tester, flow(DateTime.now().subtract(const Duration(seconds: 6))));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(PromptdResultsPhaseView), findsOneWidget);
+    expect(find.text('Voting Time!'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets('competitor sees You with a circle and cannot vote on either card', (tester) async {
+    final scenario = promptdScenarioFromMatch(match: PromptdRoomFixture.four().payload.first,
+      roundNumber: 1, matchIndex: 0, brightness: Brightness.light);
+    var votes = 0;
+    await _pump(tester, PromptdVotingPhaseView(scenario: scenario,
+      remainingSeconds: 15, currentPlayerId: scenario.submissions.first.playerId,
+      onVoteSelected: (_) => votes++));
+    final rows = tester.widgetList<SDeckVoteTarget>(find.byType(SDeckVoteTarget)).toList();
+    expect(rows.first.caption, 'You');
+    expect(rows.first.selected, true);
+    expect(rows.first.voters, hasLength(1));
+    for(final row in find.byType(SDeckVoteTarget).evaluate()) {
+      final tap = row.findAncestorWidgetOfExactType<GestureDetector>();
+      expect(tap?.onTap, isNull);
+    }
+    expect(votes, 0);
+  });
+  testWidgets('finalized scores show voter reward only to eligible voters', (tester) async {
+    final scenario = promptdScenarioFromMatch(match: PromptdRoomFixture.four().payload.first,
+      roundNumber: 1, matchIndex: 0, brightness: Brightness.light);
+    final display = PromptdMatchDisplay(matchId: 'm', outcome: 'winner',
+      winnerIds: [scenario.submissions.first.playerId!], players: const [], missingVoters: const []);
+    final results = PromptdRoundResults(entries: [
+      PromptdVoteResult(submissionId: scenario.submissions[0].id,voterIds: const ['v1','v2','v3'],points:60),
+      PromptdVoteResult(submissionId: scenario.submissions[1].id,voterIds: const ['v4','v5'],points:20),
+    ], playerScoreChange: -50);
+    for(final viewer in ['voter',scenario.submissions.first.playerId!]) {
+      await _pump(tester, PromptdResultsPhaseView(scenario: scenario,results: results,display: display,viewerId: viewer));
+      await tester.pump(const Duration(seconds: 1));
+      final result = tester.widget<SDeckVotingResults>(find.byType(SDeckVotingResults));
+      expect(result.entries.first.pointsAwarded,60);
+      expect(result.entries.last.pointsAwarded,20);
+      expect(result.currentPlayerScoreChange,viewer == 'voter' ? -50 : null);
+      expect(result.entries.first.outcome,'Winner!');
+    }
+  });
+
+  testWidgets('vote selection shows label and circle, and moves both when changed', (tester) async {
+    tester.view.physicalSize = const Size(390, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final scenario = promptdScenarioFromMatch(
+      match: PromptdRoomFixture.four().payload.first,
+      roundNumber: 1, matchIndex: 0, brightness: Brightness.light,
+    );
+    String? selected;
+    await _pump(tester, StatefulBuilder(builder: (context, setState) =>
+      PromptdVotingPhaseView(
+        scenario: scenario, remainingSeconds: 15,
+        currentPlayerId: 'spectator', selectedSubmissionId: selected,
+        onVoteSelected: (id) => setState(() => selected = id),
+      )));
+    expect(find.text('Selected'), findsNothing);
+    for (final index in [0, 1]) {
+      final row = find.byType(SDeckVoteTarget).at(index);
+      await tester.ensureVisible(row);
+      await tester.tap(row);
+      await tester.pump();
+      expect(selected, scenario.submissions[index].id);
+      expect(find.text('Selected'), findsOneWidget);
+      final rows = tester.widgetList<SDeckVoteTarget>(find.byType(SDeckVoteTarget)).toList();
+      expect(rows[index].selected, true);
+      expect(rows[index].voters, hasLength(1));
+      expect(rows[1-index].selected, false);
+      expect(rows[1-index].voters, isEmpty);
+      expect(find.descendant(of: row, matching: find.byType(SDeckProfileCardPlaceholder)), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   test('empty prompt ids become Prompt 1 and Prompt 2', () {
     expect(
       promptdPromptLabel(promptId: '', matchIndex: 0),
@@ -211,6 +307,21 @@ void main() {
       PromptdVotingPhaseView(scenario: scenario, remainingSeconds: 15),
     );
     expect(find.byType(SDeckVoteTarget), findsNWidgets(2));
+  });
+  testWidgets('returning after the vote deadline catches up to results', (tester) async {
+    final room = PromptdRoomFixture.four();
+    final scenario = promptdScenarioFromMatch(match: room.payload.first,
+      roundNumber: 1, matchIndex: 0, brightness: Brightness.light);
+    await _pump(tester, PromptdRoundFlowPage(
+      scenario: scenario,
+      results: const PromptdRoundResults(entries: [], playerScoreChange: 0),
+      secondsLeft: 0,
+      presentationStartedAt: DateTime.now().subtract(const Duration(minutes: 2)),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(PromptdResultsPhaseView), findsOneWidget);
+    expect(find.text('Voting Time!'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
   });
 }
 

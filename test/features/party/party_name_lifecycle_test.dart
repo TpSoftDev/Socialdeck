@@ -41,7 +41,7 @@ void main() {
           updates.addError(const PartyFailure(PartyError.network));
         }
         await tester.pumpAndSettle();
-        if (change == 'closed') {
+        if (['closed', 'removed', 'error'].contains(change)) {
           expect(button, findsNothing);
           expect(find.text('Home'), findsOneWidget);
         } else if (change != 'valid' && change != 'unchanged') {

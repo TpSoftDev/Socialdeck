@@ -132,20 +132,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    // Framework checks layout errors.
-    await tester.tap(find.byKey(const ValueKey('party-options')));
-    await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Leave'));
-    await tester.tap(find.text('Leave'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SDeckPartyLeavingBottomSheet), findsOneWidget);
-    await tester.tap(find.text('Leave Party'));
-    await tester.pumpAndSettle();
-    expect(find.text('Wait!'), findsOneWidget);
-    await tester.tap(find.text('Back'));
-    await tester.pumpAndSettle();
-    expect(find.byType(PartyLobbyPage), findsOneWidget);
-    // Framework checks layout errors.
+    // Ready players see the ready screen rather than the lobby options menu.
+    expect(find.text("I'm Ready!"), findsOneWidget);
+    expect(find.text("I'm not ready!"), findsOneWidget);
+    expect(find.byKey(const ValueKey('party-options')), findsNothing);
+    expect(tester.takeException(), isNull);
   });
   testWidgets('closing invite sheet stops unsent recipients', (tester) async {
     final repo = SlowInvites();

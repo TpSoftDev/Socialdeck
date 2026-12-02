@@ -53,7 +53,10 @@ class PromptdVotingPhaseView extends StatelessWidget {
         child: Column(
           children: [
             SDeckPromptdTopBar(
-              type: SDeckPromptdTopBarType.timer,
+              type: revealVotes ? SDeckPromptdTopBarType.default_ : SDeckPromptdTopBarType.timer,
+              showRoundDetails: !revealVotes || voteCounts.isNotEmpty,
+              round: 'Results',
+              opposingPlayer: 'Round ${scenario.roundNumber}',
               timerValue: remainingSeconds.toString(),
               onPausePressed: onPause,
               onRightIconPressed: onMore,
@@ -92,7 +95,7 @@ class PromptdVotingPhaseView extends StatelessWidget {
         currentPlayerId != null && submission.playerId == currentPlayerId;
     final count = voteCounts[submission.id] ?? 0;
     return GestureDetector(
-      onTap: votingLocked || revealVotes
+      onTap: votingLocked || revealVotes || scenario.submissions.any((s) => s.playerId == currentPlayerId)
           ? null
           : () => onVoteSelected?.call(submission.id),
       child: SDeckVoteTarget(
@@ -105,7 +108,8 @@ class PromptdVotingPhaseView extends StatelessWidget {
         cardPosition: index.isEven
             ? SDeckVoteTargetCardPosition.left
             : SDeckVoteTargetCardPosition.right,
-        selected: selected && !revealVotes,
+        selected: selected || isYou,
+        showInfo: !revealVotes || count > 0,
         caption: revealVotes
             ? null
             : isYou
@@ -116,6 +120,8 @@ class PromptdVotingPhaseView extends StatelessWidget {
         imagePath: submission.imagePath,
         voters: revealVotes
             ? List.filled(count, const SDeckVoteTargetVoter())
+            : selected || isYou
+            ? const [SDeckVoteTargetVoter()]
             : const [],
       ),
     );

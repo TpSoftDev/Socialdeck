@@ -39,6 +39,22 @@ class _PartyTopicsExamplesDialogState extends State<PartyTopicsExamplesDialog> {
   ];
 
   bool _examples = false;
+  int _exampleIndex = 0;
+  final PageController _examplePages = PageController(keepPage: false);
+
+  @override
+  void dispose() {
+    _examplePages.dispose();
+    super.dispose();
+  }
+
+  void _moveExample(int index) {
+    _examplePages.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeInOut,
+    );
+  }
 
   Widget _buildChipSection(
     BuildContext context,
@@ -79,6 +95,27 @@ class _PartyTopicsExamplesDialogState extends State<PartyTopicsExamplesDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        _buildChipSection(
+          context,
+          'Game',
+          [
+            widget.draft.gameSelection == 'None' ||
+                    widget.draft.gameSelection.trim().isEmpty
+                ? 'Not selected'
+                : widget.draft.gameSelection,
+          ],
+          const [SDeckChipColor.skyBlue],
+        ),
+        const SizedBox(height: SDeckSpace.gap16),
+        _buildChipSection(
+          context,
+          'Rounds',
+          [
+            '${widget.draft.rounds} ${widget.draft.rounds == 1 ? 'round' : 'rounds'}',
+          ],
+          const [SDeckChipColor.lavender],
+        ),
+        const SizedBox(height: SDeckSpace.gap16),
         _buildChipSection(context, "Who's playing?", groups, _groupChipColors),
         const SizedBox(height: SDeckSpace.gap16),
         _buildChipSection(context, 'What topics?', topics, _topicChipColors),
@@ -128,14 +165,80 @@ class _PartyTopicsExamplesDialogState extends State<PartyTopicsExamplesDialog> {
               context,
             ).textTheme.footer.copyWith(color: context.semantic.secondary),
           )
-        else
-          for (final String prompt in prompts)
-            Text(
-              '“$prompt”',
-              style: Theme.of(
-                context,
-              ).textTheme.footer.copyWith(color: context.semantic.primary),
+        else ...[
+          Container(
+            height: 180,
+            decoration: BoxDecoration(
+              color: context.semantic.surface,
+              border: Border.all(
+                color: context.component.carouselBorder,
+                width: SDeckSize.size4,
+              ),
+              borderRadius: BorderRadius.circular(SDeckRadius.borderRadius16),
             ),
+            clipBehavior: Clip.antiAlias,
+            child: PageView.builder(
+              key: const ValueKey('example-carousel'),
+              controller: _examplePages,
+              itemCount: prompts.length,
+              onPageChanged: (index) => setState(() => _exampleIndex = index),
+              itemBuilder:
+                  (context, index) => Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(SDeckSpace.padding16),
+                      child: Text(
+                        '“${prompts[index]}”',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMediumFigma
+                            .copyWith(color: context.semantic.primary),
+                      ),
+                    ),
+                  ),
+            ),
+          ),
+          const SizedBox(height: SDeckSpace.gap8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                tooltip: 'Previous example',
+                color: context.semantic.primary,
+                onPressed:
+                    _exampleIndex > 0
+                        ? () => _moveExample(_exampleIndex - 1)
+                        : null,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SDeckPaginationIndicator(
+                      totalSegments: prompts.length,
+                      currentIndex: _exampleIndex,
+                    ),
+                    const SizedBox(height: SDeckSpace.gap4),
+                    Text(
+                      '${_exampleIndex + 1} of ${prompts.length}',
+                      style: Theme.of(context).textTheme.caption.copyWith(
+                        color: context.semantic.secondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Next example',
+                color: context.semantic.primary,
+                onPressed:
+                    _exampleIndex < prompts.length - 1
+                        ? () => _moveExample(_exampleIndex + 1)
+                        : null,
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }
@@ -165,32 +268,42 @@ class _PartyTopicsExamplesDialogState extends State<PartyTopicsExamplesDialog> {
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.all(SDeckSpace.margin32),
-      child: SDeckDialog(
-        key: const ValueKey('topics-examples-card'),
-        title: _examples ? 'Examples' : 'Topics',
-        showClose: false,
-        showVisualPlaceholder: false,
-        dialogWidth: dialogWidth,
-        descriptionWidget: _examples
-            ? _buildExamplesContent(context, prompts)
-            : _buildTopicsContent(
-                context,
-                groups,
-                topics,
-                style,
-                groupDescription,
-              ),
-        secondaryAction: SDeckOutlineButton(
-          key: const ValueKey('summary-toggle'),
-          text: _examples ? 'Topics' : 'Examples',
-          size: SDeckButtonSize.medium,
-          onPressed: () => setState(() => _examples = !_examples),
-        ),
-        primaryAction: SDeckSolidButton(
-          key: const ValueKey('summary-close'),
-          text: 'Close',
-          size: SDeckButtonSize.medium,
-          onPressed: () => Navigator.pop(context),
+      child: SingleChildScrollView(
+        child: SDeckDialog(
+          key: const ValueKey('topics-examples-card'),
+          title: _examples ? 'Examples' : 'Topics',
+          showClose: false,
+          showVisualPlaceholder: false,
+          dialogWidth: dialogWidth,
+          descriptionWidget:
+              _examples
+                  ? _buildExamplesContent(context, prompts)
+                  : _buildTopicsContent(
+                    context,
+                    groups,
+                    topics,
+                    style,
+                    groupDescription,
+                  ),
+          secondaryAction: SDeckOutlineButton(
+            key: const ValueKey('summary-toggle'),
+            fullWidth: true,
+            text: _examples ? 'Topics' : 'Examples',
+            size: SDeckButtonSize.medium,
+            onPressed:
+                () => setState(() {
+                  _examples = !_examples;
+                  _exampleIndex = 0;
+                  if (_examplePages.hasClients) _examplePages.jumpToPage(0);
+                }),
+          ),
+          primaryAction: SDeckSolidButton(
+            key: const ValueKey('summary-close'),
+            fullWidth: true,
+            text: 'Close',
+            size: SDeckButtonSize.medium,
+            onPressed: () => Navigator.pop(context),
+          ),
         ),
       ),
     );

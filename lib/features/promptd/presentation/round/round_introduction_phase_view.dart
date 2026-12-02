@@ -25,6 +25,7 @@ class RoundIntroductionPhaseView extends StatelessWidget {
   const RoundIntroductionPhaseView({
     super.key,
     this.showRound = false,
+    this.fadeDuration = SDeckMotionDuration.normal,
     this.showOpponent = false,
     this.roundTitle = 'Round 1',
     this.roundBody = 'You have 20 seconds to choose and place your card.',
@@ -40,6 +41,7 @@ class RoundIntroductionPhaseView extends StatelessWidget {
 
   /// False hides the round title, the instruction, and the square image.
   final bool showRound;
+  final Duration fadeDuration;
 
   /// False hides the wide image, the opponent line, and the profile card.
   final bool showOpponent;
@@ -84,10 +86,12 @@ class RoundIntroductionPhaseView extends StatelessWidget {
             children: [
               _fade(
                 visible: showRound,
+                duration: fadeDuration,
                 child: _RoundAnnouncement(title: roundTitle, body: roundBody),
               ),
               _fade(
                 visible: showOpponent,
+                duration: fadeDuration,
                 child: _OpponentAnnouncement(
                   lead: opponentLead,
                   name: opponentName,
@@ -219,13 +223,13 @@ class _OpponentAnnouncement extends StatelessWidget {
   }
 }
 
-Widget _fade({required bool visible, required Widget child}) {
+Widget _fade({required bool visible, required Widget child, required Duration duration}) {
   return IgnorePointer(
     ignoring: !visible,
     child: AnimatedOpacity(
       opacity: visible ? 1 : 0,
-      duration: SDeckMotionDuration.normal,
-      curve: SDeckMotionCurve.easeIn,
+      duration: duration,
+      curve: Curves.easeInOut,
       child: child,
     ),
   );

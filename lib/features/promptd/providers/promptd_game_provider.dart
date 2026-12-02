@@ -1,3 +1,4 @@
+import '../domain/promptd_standing.dart';
 /*----------------------- promptd_game_provider.dart ------------------------*/
 // The signed-in player's view of the current Prompt'd game. Pages watch
 // this instead of holding the round in the lobby. Local gameplay reads
@@ -28,8 +29,18 @@ class PromptdGameState {
     required this.currentRound,
     required this.roundAmount,
     required this.phase,
+    this.actionSeconds,
+    this.voteRevealSeconds = 15,
     this.pickEndsAt,
+    this.pickOpensAt,
+    this.startedAt,
     this.voteEndsAt,
+    this.voteOpensAt,
+    this.standings = const [],
+    this.standingsStartedAt,
+    this.standingsEndsAt,
+    this.resultsStartedAt,
+    this.resultsEndsAt,
     this.currentVoteMatchId,
     required this.mine,
     required this.payload,
@@ -48,10 +59,20 @@ class PromptdGameState {
 
   // picking until every slot is filled or pickEndsAt arrives, then voting
   final String phase;
+  final int? actionSeconds;
+  final int voteRevealSeconds;
   final DateTime? pickEndsAt;
+  final DateTime? pickOpensAt;
+  final DateTime? startedAt;
 
   // Server clock for the match that is open. Null until voting starts.
   final DateTime? voteEndsAt;
+  final DateTime? voteOpensAt;
+  final List<PromptdStanding> standings;
+  final DateTime? standingsStartedAt;
+  final DateTime? standingsEndsAt;
+  final DateTime? resultsStartedAt;
+  final DateTime? resultsEndsAt;
   final String? currentVoteMatchId;
   final PromptdPlacedMatch mine;
 
@@ -62,6 +83,11 @@ class PromptdGameState {
 
   // Current-round matches, in document order. Reveal reads this list.
   final List<PromptdPlacedMatch> payload;
+
+  // Empty or partially prepared match snapshots must never unlock picking.
+  bool get currentRoundPromptsReady => payload.isNotEmpty &&
+      payload.every((match) => match.promptId.trim().isNotEmpty);
+
 
   // matchId -> voter uid -> chosen player id. Filled from the match
   // document the listener already watches, so the page does not poll.
@@ -163,9 +189,18 @@ PromptdGameState? _fromDocs(
     currentRound: round,
     roundAmount: data['roundAmount'] as int,
     phase: data['phase'] as String,
+    actionSeconds: data['actionSeconds'] as int?,
+    voteRevealSeconds: data['voteRevealSeconds'] as int? ?? 15,
     pickEndsAt: pickEndsAt is Timestamp ? pickEndsAt.toDate() : null,
+    pickOpensAt: data['pickOpensAt'] is Timestamp ? (data['pickOpensAt'] as Timestamp).toDate() : null,
+    startedAt: data['startedAt'] is Timestamp
+        ? (data['startedAt'] as Timestamp).toDate()
+        : null,
     voteEndsAt: voteEndsAt is Timestamp ? voteEndsAt.toDate() : null,
+    voteOpensAt: data['voteOpensAt'] is Timestamp ? (data['voteOpensAt'] as Timestamp).toDate() : null,
     currentVoteMatchId: data['currentVoteMatchId'] as String?,
+    resultsStartedAt: data['resultsStartedAt'] is Timestamp ? (data['resultsStartedAt'] as Timestamp).toDate() : null,
+    resultsEndsAt: data['resultsEndsAt'] is Timestamp ? (data['resultsEndsAt'] as Timestamp).toDate() : null,
     tutorialEnabled: data['tutorialEnabled'] == true,
     tutorialStartedAt: startedAt is Timestamp ? startedAt.toDate() : null,
     tutorialEndsAt: endsAt is Timestamp ? endsAt.toDate() : null,
@@ -179,6 +214,11 @@ PromptdGameState? _fromDocs(
     payload: current,
     ballots: ballots,
     displays: _displays(votesSnap, round),
+    standingsStartedAt: (data['standingsStartedAt'] as Timestamp?)?.toDate(),
+    standingsEndsAt: (data['standingsEndsAt'] as Timestamp?)?.toDate(),
+    standings: [for(final p in (data['standings'] as List? ?? []))
+      PromptdStanding(playerId:p['playerId'] as String, playerName:p['playerName'] as String,
+        points:(p['points'] as num).toInt(), rank:(p['rank'] as num).toInt())],
   );
 }
 
@@ -206,6 +246,8 @@ PromptdMatchDisplay? _display(String matchId, Object? raw) {
   final winners = raw['winnerIds'];
   final missing = raw['missingVoters'];
   return PromptdMatchDisplay(
+    scoreChanges: raw['awards'] is Map ? {for (final e in (raw['awards'] as Map).entries) if(e.value is Map && e.value['delta'] is int) e.key.toString(): e.value['delta'] as int} : const {},
+    ballots: _ballotMap(raw['ballots']),
     matchId: raw['matchId'] as String? ?? matchId,
     outcome: raw['outcome'] as String? ?? 'winner',
     winnerIds: winners is List

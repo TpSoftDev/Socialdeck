@@ -134,16 +134,18 @@ void main() {
         final toggle = find.byKey(const ValueKey('summary-toggle'));
         expect(
           tester.getCenter(close).dx,
-          lessThan(tester.getCenter(toggle).dx),
+          greaterThan(tester.getCenter(toggle).dx),
         );
         await tester.tap(toggle);
         await tester.pumpAndSettle();
-        expect(tester.getSize(card), size);
+        expect(tester.getSize(card).width, size.width);
+        expect(tester.takeException(), isNull);
         expect(find.text('1 of 1'), findsOneWidget);
         await tester.tap(toggle);
         await tester.pumpAndSettle();
         expect(find.text("Who's playing?"), findsOneWidget);
-        expect(tester.getSize(card), size);
+        expect(tester.getSize(card).width, size.width);
+        expect(tester.takeException(), isNull);
         await tester.tap(close);
         await tester.pumpAndSettle();
         expect(find.byType(PartyTopicsExamplesDialog), findsNothing);

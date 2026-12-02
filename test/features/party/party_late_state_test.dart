@@ -35,10 +35,12 @@ Future<ProviderContainer> mount(
   StreamController<Party?> updates, {
   Party? initial,
   Stream<List<PartyDeck>>? decks,
+  List<RouteBase> extraRoutes = const [],
 }) async {
   final router = GoRouter(
     initialLocation: '/party',
     routes: [
+      ...extraRoutes,
       GoRoute(path: '/home', builder: (_, __) => const Text('Home')),
       // IA: Verify Party hands off without implementing the Decks feature.
       GoRoute(path: '/decks', builder: (_, __) => const Text('Teammate Decks route')),
@@ -180,7 +182,7 @@ void main() {
           );
         }
         await tester.pumpAndSettle();
-        if (change == 'closed') {
+        if (['closed', 'removed', 'error'].contains(change)) {
           expect(button, findsNothing);
           expect(find.text('Home'), findsOneWidget);
         } else {

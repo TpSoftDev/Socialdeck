@@ -48,7 +48,7 @@ class PromptdScenarioRevealView extends StatelessWidget {
         child: Column(
           children: [
             AnimatedOpacity(
-              duration: SDeckMotionDuration.normal,
+              duration: const Duration(milliseconds: 500),
               curve: SDeckMotionCurve.easeInOut,
               opacity: _showHeader ? 1 : 0,
               child: SDeckPromptdTopBar(
@@ -68,7 +68,7 @@ class PromptdScenarioRevealView extends StatelessWidget {
                     alignment: Alignment.topCenter,
                     children: [
                       AnimatedPositioned(
-                        duration: SDeckMotionDuration.slow,
+                        duration: const Duration(milliseconds: 500),
                         curve: SDeckMotionCurve.easeInOut,
                         top: _promptMinimized
                             ? SDeckSpace.gap8
@@ -80,11 +80,11 @@ class PromptdScenarioRevealView extends StatelessWidget {
                             ? SDeckSpace.margin16
                             : SDeckSpace.gap24,
                         child: AnimatedOpacity(
-                          duration: SDeckMotionDuration.normal,
+                          duration: const Duration(milliseconds: 500),
                           curve: SDeckMotionCurve.easeInOut,
                           opacity: _showPrompt ? 1 : 0,
                           child: AnimatedScale(
-                            duration: SDeckMotionDuration.slow,
+                            duration: const Duration(milliseconds: 500),
                             curve: SDeckMotionCurve.easeInOut,
                             alignment: Alignment.topCenter,
                             scale: _promptMinimized ? .88 : 1,
@@ -101,7 +101,7 @@ class PromptdScenarioRevealView extends StatelessWidget {
                         right: 0,
                         bottom: 0,
                         child: AnimatedSwitcher(
-                          duration: SDeckMotionDuration.slow,
+                          duration: const Duration(milliseconds: 500),
                           switchInCurve: SDeckMotionCurve.easeOut,
                           switchOutCurve: SDeckMotionCurve.easeIn,
                           transitionBuilder: (child, animation) {

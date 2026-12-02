@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'package:socialdeck/features/promptd/data/server_time_sync.dart';
+import 'package:socialdeck/shared/session_save_guard.dart';
 import 'package:socialdeck/features/promptd/data/game_preparation_repository.dart';
 import 'package:socialdeck/features/promptd/presentation/promptd_play_page.dart';
 import 'package:socialdeck/features/promptd/presentation/ready/ready_phase_view.dart';
@@ -40,13 +43,17 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
   bool eventsInitialized = false;
   bool _startingGame = false;
   bool _rejoinedGame = false;
+  bool _gameRouteOpen = false;
   bool _reportedPartyGone = false;
   bool _sessionMediaCleanupStarted = false;
-  // Figma lobby Cards tile after a successful pick (method name + subtitle + art).
-  String? _selectedCardsMethodTitle;
-  String? _selectedCardsMethodDescription;
-  SDeckThemedAsset? _selectedCardsAsset;
   final feedback = ValueNotifier<PartyLobbyNotice?>(null);
+  @override
+  void initState() {
+    super.initState();
+    // Warm the shared clock while players are choosing cards and readying up.
+    unawaited(ServerTimeSync.refresh());
+  }
+
   @override
   void dispose() {
     feedback.dispose();
@@ -67,9 +74,13 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
     setState(() => _startingGame = true);
     final repository = GamePreparationRepository();
     try {
+      // Finish clock sampling before the server starts the five-second clock.
+      await ServerTimeSync.refresh();
+      if (!mounted) return;
       final result = await repository.call('startPromptdGame', partyId);
       final gameId = result['gameId'] as String?;
       if (!mounted || gameId == null || gameId.isEmpty) return;
+      setState(() => _startingGame = false);
       await _openGameplay(gameId);
     } catch (error) {
       if (mounted) {
@@ -85,9 +96,11 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
     }
   }
 
-  Future<void> _openGameplay(String gameId) {
-    return Navigator.of(context, rootNavigator: true).push(
-      PageRouteBuilder<void>(
+  Future<void> _openGameplay(String gameId) async {
+    if (_gameRouteOpen) return;
+    _gameRouteOpen = true;
+    final action = await Navigator.of(context, rootNavigator: true).push<String>(
+      PageRouteBuilder<String>(
         transitionDuration: SDeckMotionDuration.normal,
         reverseTransitionDuration: SDeckMotionDuration.normal,
         pageBuilder: (context, animation, secondaryAnimation) =>
@@ -103,6 +116,16 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
         },
       ),
     );
+    if (!mounted) return;
+    _gameRouteOpen = false;
+    setState(() => _rejoinedGame = false);
+    if (action == 'replay') {
+      await _startGameplay(widget.partyId);
+    } else if (action == 'settings') {
+      ref.invalidate(partyByIdProvider(widget.partyId));
+      final party = await ref.read(partyByIdProvider(widget.partyId).future);
+      if (mounted && party != null) await gameSettings(party, chooseGame: true);
+    }
   }
 
   // A missing party is a toast, then Home. Not a custom screen.
@@ -207,6 +230,7 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
             if (party.game?.id == 'promptd' &&
                 party.phase == PartyPhase.playing &&
                 !_rejoinedGame &&
+                !_gameRouteOpen &&
                 !_startingGame) {
               if (activeGameId != null && activeGameId.isNotEmpty) {
                 _rejoinedGame = true;
@@ -257,6 +281,28 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
             final handSnapshot = ref.watch(partyHandProvider(party.id));
             final hand = handSnapshot.asData?.value;
             final currentHand = hand?.revision == party.revision ? hand : null;
+            // Restore the tile from this account's saved session catalog, not
+            // ephemeral widget state that disappears when switching players.
+            final decks = ref.watch(partyDecksProvider).asData?.value ?? const <PartyDeck>[];
+            final deckIds = currentHand?.cards.map((card) => card.deckId).toSet() ?? <String>{};
+            final savedDeck = decks.where((deck) => deckIds.contains(deck.id)).firstOrNull;
+            final methodTitle = savedDeck == null
+                ? null
+                : savedDeck.name == 'Camera Roll' ? 'Camera Roll'
+                : savedDeck.name == 'Free-to-Choose' || deckIds.length > 1
+                    ? 'Free-to-Choose' : 'Single Deck';
+            final methodDescription = switch (methodTitle) {
+              'Single Deck' => 'Handpick 7 cards from one deck.',
+              'Free-to-Choose' => 'Handpick all 7 cards yourself.',
+              'Camera Roll' => 'Pick 7 photos from your phone.',
+              _ => null,
+            };
+            final methodAsset = switch (methodTitle) {
+              'Single Deck' => SDeckPartyAssets.singleDeckLarge,
+              'Free-to-Choose' => SDeckPartyAssets.freeToChooseLarge,
+              'Camera Roll' => SDeckPartyAssets.cameraRollLarge,
+              _ => SDeckPartyAssets.pickSevenCards,
+            };
             // The normal app and Live Party Dev now render the team's lobby.
             return InviteSheetPage(
               playMode: PartyPlayMode.normal,
@@ -363,23 +409,22 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
                         ? () => gameSettings(party, chooseGame: true)
                         : null,
                 onCards:
-                    !busy && lobby && party.game != null
+                    !busy && lobby
                         ? () => pickCards(party)
                         : null,
                 cardsTitle:
                     currentHand == null || currentHand.cards.isEmpty
                         ? 'Pick 7 Cards'
-                        : (_selectedCardsMethodTitle ?? 'Change Cards'),
+                        : (methodTitle ?? 'Change Cards'),
                 cardsDescription:
                     currentHand == null || currentHand.cards.isEmpty
                         ? 'Choose from one or many decks.'
-                        : (_selectedCardsMethodDescription ??
+                        : (methodDescription ??
                             '${currentHand.cards.length}/7 cards selected.'),
                 cardsAsset:
                     currentHand == null || currentHand.cards.isEmpty
                         ? SDeckPartyAssets.pickSevenCards
-                        : (_selectedCardsAsset ??
-                            SDeckPartyAssets.pickSevenCards),
+                        : methodAsset,
                 cardsStatus:
                     handSnapshot.hasError
                         ? SDeckOutlineButton(
@@ -990,6 +1035,17 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
     final uid = ref.read(currentUserProvider)?.uid;
     if (uid == null || !_canStillAct(party.id, uid, lobbyOnly: true)) return;
 
+    if (party.game == null) {
+      _showToast(
+        status: SDeckToastStatus.info,
+        title: party.hostId == uid ? 'Select a game first' : 'Waiting for the host',
+        description: party.hostId == uid
+            ? 'Select a game before choosing cards.'
+            : 'Wait for the host to select a game before choosing cards.',
+      );
+      return;
+    }
+
     final hand = ref.read(partyHandProvider(party.id)).valueOrNull;
     final hasHand = hand != null && hand.cards.isNotEmpty;
     final method = await showPartyPickCardsSheet(
@@ -1019,12 +1075,6 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
           catalogDeckName: 'Free-to-Choose',
         );
         if (!mounted || !freeOk) return;
-        setState(() {
-          _selectedCardsMethodTitle = 'Free-to-Choose';
-          _selectedCardsMethodDescription =
-              'Handpick all 7 cards yourself.';
-          _selectedCardsAsset = SDeckPartyAssets.freeToChooseLarge;
-        });
         return;
       case PartyPickCardsMethod.singleDeck:
         final deck = await context.push<DeckEntity>(AppPaths.partyPickDeck);
@@ -1049,12 +1099,6 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
           catalogDeckName: deck.name,
         );
         if (!mounted || !singleOk) return;
-        setState(() {
-          _selectedCardsMethodTitle = 'Single Deck';
-          _selectedCardsMethodDescription =
-              'Handpick 7 cards from one deck.';
-          _selectedCardsAsset = SDeckPartyAssets.singleDeckLarge;
-        });
         return;
       case PartyPickCardsMethod.cameraRoll:
         final drafts = await context.push<List<NewDeckCardDraft>>(
@@ -1077,16 +1121,20 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
           catalogDeckName: 'Camera Roll',
         );
         if (!mounted || !cameraOk) return;
-        setState(() {
-          _selectedCardsMethodTitle = 'Camera Roll';
-          _selectedCardsMethodDescription =
-              'Pick 7 photos from your phone.';
-          _selectedCardsAsset = SDeckPartyAssets.cameraRollLarge;
-        });
+
     }
   }
 
   Future<bool> _uploadDraftsAndSelect({
+    required Party party,
+    required String uid,
+    required List<NewDeckCardDraft> drafts,
+    required String catalogDeckName,
+  }) => SessionSaveGuard.instance.run(() => _savePartyHand(
+    party: party, uid: uid, drafts: drafts, catalogDeckName: catalogDeckName,
+  ));
+
+  Future<bool> _savePartyHand({
     required Party party,
     required String uid,
     required List<NewDeckCardDraft> drafts,
@@ -1349,7 +1397,14 @@ class PartySessionPage extends ConsumerWidget {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (context.mounted) partyToast(context, partyErrorMessage(error));
           });
-          return const SizedBox.shrink();
+          return Scaffold(
+            body: Center(
+              child: SDeckOutlineButton(
+                text: 'Retry',
+                onPressed: () => retryPartySession(ref),
+              ),
+            ),
+          );
         },
         data:
             (party) =>

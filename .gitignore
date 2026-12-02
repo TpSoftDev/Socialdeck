@@ -44,3 +44,9 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Local multiplayer credentials and generated visual-test diagnostics
+**/host-switcher-defines.json
+**/test-player-accounts*.json
+/.socialdeck/
+/test/design_system/failures/

@@ -4,6 +4,7 @@
 /*--------------------------------------------------------------------------*/
 
 import 'dart:async';
+import 'package:socialdeck/dev_tools/firebase_players_dev.dart';
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -77,6 +78,14 @@ class _PromptDevToolsPageState extends State<PromptDevToolsPage> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
+                    SDeckSolidButton(
+                      text: 'Host Lobby Test',
+                      size: SDeckButtonSize.medium,
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(builder: (_) => const FirebasePlayersDevPage()),
+                      ),
+                    ),
+                    const SizedBox(height: SDeckSpace.gap16),
                     SDeckSolidButton(
                       text: 'Pair',
                       size: SDeckButtonSize.medium,

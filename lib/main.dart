@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dev_tools/firebase_players_dev.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -55,6 +56,8 @@ class MyApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return MaterialApp.router(
       routerConfig: ref.watch(goRouterProvider),
+      builder: (context, child) => FirebasePlayerSwitcher(
+        router: ref.watch(goRouterProvider), child: child ?? const SizedBox.shrink()),
       title: 'Socialdeck',
       themeMode: ThemeMode.system,
       theme: SDeckAppTheme.light,

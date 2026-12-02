@@ -58,6 +58,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
+        // Let the error toast dismiss before interacting with the retry control.
+        await tester.pump(SDeckMotionDuration.wait);
+        await tester.pumpAndSettle();
         await tester.tap(find.text(home ? 'Retry party connection' : 'Retry'));
         await tester.pumpAndSettle();
         expect(attempts, 2);

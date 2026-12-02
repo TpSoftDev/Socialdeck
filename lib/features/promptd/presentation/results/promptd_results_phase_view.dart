@@ -71,6 +71,7 @@ class PromptdResultsPhaseView extends StatelessWidget {
                       _entry(scenario.submissions[i], i),
                   ],
                   winnerIndex: winnerIndex,
+                  currentPlayerScoreChange: scenario.submissions.any((s) => s.playerId == viewerId) ? null : results.playerScoreChange,
                   revealed: revealed,
                   doubleKill: display?.outcome == 'doubleKill',
                   onFinished: onContinue,
@@ -97,7 +98,8 @@ class PromptdResultsPhaseView extends StatelessWidget {
         submission.playerId != null &&
         (display?.winnerIds.contains(submission.playerId) ?? false);
     return SDeckVotingResultEntry(
-      rank: '#${submission.rank}',
+      rank: submission.playerName ?? '#${submission.rank}',
+      pointsAwarded: results.forSubmission(submission.id)?.points,
       color: index.isEven
           ? SDeckVoteTargetColor.tangerine
           : SDeckVoteTargetColor.mintGreen,
@@ -117,7 +119,7 @@ class PromptdResultsPhaseView extends StatelessWidget {
       'tie' => 'Tie',
       'kill' => won ? 'Killed It' : 'Lost It',
       'doubleKill' => won ? 'Double Kill' : 'Lost It',
-      'winner' => won ? 'Winner' : 'Loser',
+      'winner' => won ? 'Winner!' : null,
       _ => null,
     };
   }

@@ -1,30 +1,31 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-
+import 'package:go_router/go_router.dart';
+import 'package:socialdeck/config/routes/routes.dart';
 import 'package:socialdeck/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
-
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('app renders its router and navigates without replacing the shell', (tester) async {
+    final router = GoRouter(routes: [
+      GoRoute(path: '/', builder: (context, _) => Scaffold(
+        body: TextButton(onPressed: () => context.go('/next'), child: const Text('Open route')),
+      )),
+      GoRoute(path: '/next', builder: (_, __) => const Scaffold(body: Text('Route opened'))),
+    ]);
+    addTearDown(router.dispose);
+    // Isolate app composition from live Firebase; feature tests cover auth guards.
+    await tester.pumpWidget(ProviderScope(overrides: [
+      goRouterProvider.overrideWith((ref) => router),
+    ], child: const MyApp()));
+    await tester.pumpAndSettle();
+    expect(find.byType(MaterialApp), findsOneWidget);
+    expect(tester.widget<MaterialApp>(find.byType(MaterialApp)).title, 'Socialdeck');
+    await tester.tap(find.text('Open route'));
+    await tester.pumpAndSettle();
+    expect(find.text('Route opened'), findsOneWidget);
+    expect(find.text('Open route'), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

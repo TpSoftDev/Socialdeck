@@ -63,7 +63,7 @@ export class GameplayPrompts {
       if (job.status === 'failed') fail('failed-precondition', 'Preparation stopped after repeated failures. Explicit retry is required.');
       if (job.lock?.until > this.clock()) fail('aborted', 'This game already has an active preparation worker.');
       const round = job.ready.length + 1;
-      job.lock = { token, until: this.clock() + 120000 };
+      job.lock = { token, until: this.clock() + 540000 };
       job.attempts[round] = (job.attempts[round] ?? 0) + 1;
       return { result: { job, round }, writes: [job] };
     });

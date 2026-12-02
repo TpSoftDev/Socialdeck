@@ -60,7 +60,7 @@ test('IA: an expired worker cannot overwrite a replacement worker result',async(
  let now=0;const store=new Store();let release;
  const old=new GameplayPrompts({store,clock:()=>now,generator:{generateValidated:()=>new Promise(resolve=>{release=resolve;})}});
  await old.start(input());const pending=old.prepareNext('game');await new Promise(resolve=>setImmediate(resolve));
- now=120001;
+ now=540001;
  const replacement=new GameplayPrompts({store,clock:()=>now,generator:{generateValidated:async()=>({texts:['new one','new two'],metadata:{}})}});
  await replacement.prepareNext('game');release({texts:['stale one','stale two'],metadata:{}});
  await assert.rejects(pending,{code:'aborted'});

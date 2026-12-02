@@ -84,6 +84,8 @@ class PromptdMatchDisplay {
     required this.winnerIds,
     required this.players,
     required this.missingVoters,
+    this.scoreChanges = const {},
+    this.ballots = const {},
   });
 
   final String matchId;
@@ -93,6 +95,8 @@ class PromptdMatchDisplay {
   final List<String> winnerIds;
   final List<PromptdDisplayPlayer> players;
   final List<String> missingVoters;
+  final Map<String, int> scoreChanges;
+  final Map<String, String> ballots;
 }
 
 class PromptdDisplayPlayer {

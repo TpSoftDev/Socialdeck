@@ -177,6 +177,11 @@ class _PartyHomeControlsState extends ConsumerState<PartyHomeControls> {
       children: [
         if (showActions && (actions.isLoading || active.isLoading))
           const LinearProgressIndicator(),
+        if (showActions && active.hasError)
+          SDeckOutlineButton(
+            text: 'Retry party connection',
+            onPressed: () => retryPartySession(ref),
+          ),
         if (showCard) ...[
           SDeckSelectionTargetCard(
             title: 'Your Party',
@@ -184,7 +189,7 @@ class _PartyHomeControlsState extends ConsumerState<PartyHomeControls> {
             background: const SDeckVisualPlaceholder(
               borderRadius: BorderRadius.zero,
             ),
-            onTap: () => context.go('/home/party/${party!.id}'),
+            onTap: () => context.go('/home/party/${party.id}'),
           ),
           const SizedBox(height: SDeckSpace.gap8),
         ],

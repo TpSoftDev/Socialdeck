@@ -31,6 +31,7 @@ class WaitingPlusPhaseView extends StatelessWidget {
         'Surprise attack players with random noises.\n\n'
             'Thank you for supporting Socialdeck!',
     this.showTimesUp = false,
+    this.onBackToCards,
     this.onPause,
     this.onMore,
     this.onFunButton,
@@ -52,6 +53,7 @@ class WaitingPlusPhaseView extends StatelessWidget {
   /// Centers the clock and "Time's Up!" over a clear screen.
   final bool showTimesUp;
 
+  final VoidCallback? onBackToCards;
   final VoidCallback? onPause;
   final VoidCallback? onMore;
   final VoidCallback? onFunButton;
@@ -126,6 +128,14 @@ class WaitingPlusPhaseView extends StatelessWidget {
                           },
                         ),
                       ),
+                      if (onBackToCards != null) ...[
+                        const SizedBox(height: SDeckSpace.gap16),
+                        SDeckOutlineButton(
+                          text: 'Back',
+                          onPressed: onBackToCards,
+                          fullWidth: true,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -170,8 +180,8 @@ Widget _fade({required bool visible, required Widget child}) {
     ignoring: !visible,
     child: AnimatedOpacity(
       opacity: visible ? 1 : 0,
-      duration: SDeckMotionDuration.normal,
-      curve: SDeckMotionCurve.easeIn,
+      duration: const Duration(milliseconds: 500),
+      curve: SDeckMotionCurve.easeInOut,
       child: child,
     ),
   );

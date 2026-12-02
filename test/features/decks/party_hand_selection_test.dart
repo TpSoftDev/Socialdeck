@@ -6,7 +6,7 @@ void main() {
   test('incomplete hands cannot be confirmed', () {
     for (var count = 0; count < 7; count++) {
       expect(PartyHandSelection.canConfirm(count), isFalse);
-      expect(PartyHandSelection.ctaLabel(count), '${7 - count} Cards Remaining');
+      expect(PartyHandSelection.ctaLabel(count), '${7 - count} cards remaining');
     }
   });
 

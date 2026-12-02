@@ -1,3 +1,4 @@
+import 'package:socialdeck/shared/server_game_clock.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15,7 +16,11 @@ class PromptdRoundFlowPage extends StatefulWidget {
     required this.scenario,
     required this.results,
     this.currentPlayerId,
+    this.presentationStartedAt,
+    this.resultsStartedAt,
+    this.requireFinalizedResults = false,
     this.votingDurationSeconds = 15,
+    this.revealWindowSeconds = 15,
     this.secondsLeft,
     this.savedSubmissionId,
     this.display,
@@ -27,7 +32,12 @@ class PromptdRoundFlowPage extends StatefulWidget {
   final PromptdScenario scenario;
   final PromptdRoundResults results;
   final String? currentPlayerId;
+  final DateTime? presentationStartedAt;
+  final DateTime? resultsStartedAt;
+  final bool requireFinalizedResults;
+
   final int votingDurationSeconds;
+  final int revealWindowSeconds;
 
   // Seconds left on the server clock. The phone does not start its own.
   final int? secondsLeft;
@@ -64,37 +74,50 @@ class PromptdRoundFlowPage extends StatefulWidget {
     ];
   }
 
+  static Duration cardRevealDuration(int count, int windowSeconds) {
+    // Announcement 4s, prompt 3.5s, minimize .5s, transitions .5s,
+    // final fade .5s and the design-system transition after it.
+    final fixedMs = 4000 + 3500 + 500 + (count - 1) * 500 + 500 +
+        SDeckMotionDuration.normal.inMilliseconds;
+    final availableMs = windowSeconds * 1000 - fixedMs;
+    final perCardMs = count > 0 ? availableMs ~/ count : 2500;
+    return Duration(milliseconds: perCardMs < 2500 ? 2500 : perCardMs);
+  }
+
   @override
-  State<PromptdRoundFlowPage> createState() =>
-      _PromptdRoundFlowPageState();
+  State<PromptdRoundFlowPage> createState() => _PromptdRoundFlowPageState();
 }
 
-class _PromptdRoundFlowPageState
-    extends State<PromptdRoundFlowPage> {
-  PromptdScreenPhase _phase =
-      PromptdScreenPhase.votingIntroduction;
+class _PromptdRoundFlowPageState extends State<PromptdRoundFlowPage> {
+  PromptdScreenPhase _phase = PromptdScreenPhase.votingIntroduction;
 
-  PromptdRevealStage _revealStage =
-      PromptdRevealStage.blank;
+  PromptdRevealStage _revealStage = PromptdRevealStage.blank;
 
   String? _selectedSubmissionId;
   Timer? _timer;
 
   int _remainingSeconds = 15;
   bool _paused = false;
+  bool _announcementVisible = false;
   bool _showScores = false;
   bool _showKillReveal = false;
+  double _resultsOpacity = 1;
 
   final Map<String, int> _revealedVoteCounts = {};
 
   int _generation = 0;
+  Duration _timelineCursor = Duration.zero;
 
   @override
   void initState() {
     super.initState();
     _remainingSeconds = widget.secondsLeft ?? widget.votingDurationSeconds;
     _selectedSubmissionId = widget.savedSubmissionId;
-    _startSequence();
+    if (widget.resultsStartedAt != null) {
+      _startFinalResults();
+    } else {
+      _startSequence();
+    }
   }
 
   @override
@@ -105,6 +128,7 @@ class _PromptdRoundFlowPageState
       _generation++;
       _timer?.cancel();
 
+      _announcementVisible = false;
       _phase = PromptdScreenPhase.votingIntroduction;
       _revealStage = PromptdRevealStage.blank;
       _selectedSubmissionId = widget.savedSubmissionId;
@@ -112,12 +136,18 @@ class _PromptdRoundFlowPageState
       _paused = false;
       _showScores = false;
       _showKillReveal = false;
+      _resultsOpacity = 1;
       _revealedVoteCounts.clear();
 
       _startSequence();
       return;
     }
 
+    if (widget.resultsStartedAt != null &&
+        oldWidget.resultsStartedAt != widget.resultsStartedAt) {
+      _startFinalResults();
+      return;
+    }
     // The match listener delivered a ballot. Do not send it again.
     final saved = widget.savedSubmissionId;
     if (saved != null &&
@@ -141,10 +171,18 @@ class _PromptdRoundFlowPageState
     super.dispose();
   }
 
-  Future<bool> _wait(
-    Duration duration,
-    int generation,
-  ) async {
+  Future<bool> _wait(Duration duration, int generation) async {
+    final began = widget.presentationStartedAt;
+    if (began != null) {
+      _timelineCursor += duration;
+      final deadline = began.add(_timelineCursor);
+      while (ServerGameClock.instance.now().isBefore(deadline)) {
+        if (!mounted || generation != _generation) return false;
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      return mounted && generation == _generation;
+    }
+    _timelineCursor += duration;
     var elapsed = Duration.zero;
 
     while (elapsed < duration) {
@@ -153,16 +191,15 @@ class _PromptdRoundFlowPageState
       }
 
       if (_paused) {
-        await Future<void>.delayed(
-          SDeckMotionDuration.quick,
-        );
+        await Future<void>.delayed(SDeckMotionDuration.quick);
         continue;
       }
 
       final remaining = duration - elapsed;
-      final step = remaining < SDeckMotionDuration.quick
-          ? remaining
-          : SDeckMotionDuration.quick;
+      final step =
+          remaining < SDeckMotionDuration.quick
+              ? remaining
+              : SDeckMotionDuration.quick;
 
       await Future<void>.delayed(step);
       elapsed += step;
@@ -173,13 +210,11 @@ class _PromptdRoundFlowPageState
 
   Future<void> _startSequence() async {
     final generation = ++_generation;
+    _timelineCursor = Duration.zero;
 
-    if (!await _wait(
-      SDeckMotionDuration.pause,
-      generation,
-    )) {
-      return;
-    }
+    if (!await _wait(const Duration(milliseconds: 500), generation)) return;
+    setState(() => _announcementVisible = true);
+    if (!await _wait(const Duration(milliseconds: 3500), generation)) return;
 
     setState(() {
       _phase = PromptdScreenPhase.scenarioReveal;
@@ -189,34 +224,35 @@ class _PromptdRoundFlowPageState
       widget.scenario.submissions.length,
     );
 
+    final cardDuration = PromptdRoundFlowPage.cardRevealDuration(
+      widget.scenario.submissions.length, widget.revealWindowSeconds,
+    );
     for (final stage in stages) {
       final duration = switch (stage) {
-        PromptdRevealStage.prompt => SDeckMotionDuration.read,
-        PromptdRevealStage.minimized => SDeckMotionDuration.slow,
-        PromptdRevealStage.firstCard => SDeckMotionDuration.slow,
-        PromptdRevealStage.transition => SDeckMotionDuration.pause,
-        PromptdRevealStage.secondCard => SDeckMotionDuration.slow,
-        PromptdRevealStage.thirdCard => SDeckMotionDuration.slow,
-        PromptdRevealStage.finished => SDeckMotionDuration.pause,
+        PromptdRevealStage.prompt => const Duration(milliseconds: 3500),
+        PromptdRevealStage.minimized => const Duration(milliseconds: 500),
+        PromptdRevealStage.firstCard => cardDuration,
+        PromptdRevealStage.transition => const Duration(milliseconds: 500),
+        PromptdRevealStage.secondCard => cardDuration,
+        PromptdRevealStage.thirdCard => cardDuration,
+        PromptdRevealStage.finished => const Duration(milliseconds: 500),
         PromptdRevealStage.blank => SDeckMotionDuration.normal,
       };
-
-      if (!await _wait(duration, generation)) {
-        return;
-      }
 
       setState(() {
         _revealStage = stage;
       });
+      if (!await _wait(duration, generation)) return;
     }
 
-    if (!await _wait(
-      SDeckMotionDuration.normal,
-      generation,
-    )) {
+    if (!await _wait(SDeckMotionDuration.normal, generation)) {
       return;
     }
 
+    // Keep the shared opening time even when one player returns mid-reveal.
+    final padding =
+        Duration(seconds: widget.revealWindowSeconds) - _timelineCursor;
+    if (padding > Duration.zero && !await _wait(padding, generation)) return;
     setState(() {
       _phase = PromptdScreenPhase.voting;
     });
@@ -227,32 +263,29 @@ class _PromptdRoundFlowPageState
   void _startVotingTimer(int generation) {
     _timer?.cancel();
 
-    if (widget.secondsLeft != null) return;
     if (_remainingSeconds <= 0) {
       _finishVoting(generation);
       return;
     }
 
-    _timer = Timer.periodic(
-      const Duration(seconds: 1),
-      (timer) {
-        if (!mounted || generation != _generation) {
-          timer.cancel();
-          return;
-        }
+    if (widget.secondsLeft != null) return;
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || generation != _generation) {
+        timer.cancel();
+        return;
+      }
 
-        if (_paused) return;
+      if (_paused) return;
 
-        if (_remainingSeconds <= 1) {
-          timer.cancel();
-          _finishVoting(generation);
-        } else {
-          setState(() {
-            _remainingSeconds--;
-          });
-        }
-      },
-    );
+      if (_remainingSeconds <= 1) {
+        timer.cancel();
+        _finishVoting(generation);
+      } else {
+        setState(() {
+          _remainingSeconds--;
+        });
+      }
+    });
   }
 
   void _finishVoting(int generation) {
@@ -264,7 +297,50 @@ class _PromptdRoundFlowPageState
       _revealedVoteCounts.clear();
     });
 
-    _runVoteReveal(generation);
+    if (widget.presentationStartedAt != null) {
+      _timelineCursor = Duration(
+        seconds: widget.votingDurationSeconds + widget.revealWindowSeconds,
+      );
+    }
+    if (!widget.requireFinalizedResults) _runVoteReveal(generation);
+  }
+
+  void _startFinalResults() {
+    _selectedSubmissionId = widget.savedSubmissionId;
+    _generation++;
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
+      if (mounted) setState(_applyFinalResults);
+    });
+    _applyFinalResults();
+  }
+
+  void _applyFinalResults() {
+    final started = widget.resultsStartedAt;
+    if (started == null) return;
+    final ms =
+        ServerGameClock.instance.now().difference(started).inMilliseconds;
+    var cursor = 1500;
+    _revealedVoteCounts.clear();
+    for (final entry in widget.results.entries) {
+      for (var i = 0; i < entry.voterIds.length; i++) {
+        cursor += 600;
+        if (ms >= cursor) {
+          _revealedVoteCounts[entry.submissionId] = i + 1;
+        }
+      }
+      if (entry.voterIds.isNotEmpty) cursor += 2000;
+    }
+    final pointsAt = cursor + 3000;
+    _phase =
+        ms < pointsAt
+            ? PromptdScreenPhase.revealingVotes
+            : PromptdScreenPhase.results;
+    _showScores = ms >= pointsAt;
+    // Match the server: 500ms out + 500ms in, six seconds fully visible.
+    final exitAt = pointsAt + 1000 + 6000;
+    _resultsOpacity = (1 - (ms - exitAt) / 600).clamp(0.0, 1.0);
+    _showKillReveal = false;
   }
 
   Future<void> _runVoteReveal(int generation) async {
@@ -279,19 +355,13 @@ class _PromptdRoundFlowPageState
     }
 
     // Allow the voting screen to settle before the reveal.
-    if (!await _wait(
-      SDeckMotionDuration.slow,
-      generation,
-    )) {
+    if (!await _wait(SDeckMotionDuration.slow, generation)) {
       return;
     }
 
     // Reveal one vote at a time.
     for (final submissionId in voteOrder) {
-      if (!await _wait(
-        SDeckMotionDuration.normal,
-        generation,
-      )) {
+      if (!await _wait(SDeckMotionDuration.normal, generation)) {
         return;
       }
 
@@ -302,10 +372,7 @@ class _PromptdRoundFlowPageState
     }
 
     // Hold the completed vote totals briefly.
-    if (!await _wait(
-      SDeckMotionDuration.pause,
-      generation,
-    )) {
+    if (!await _wait(SDeckMotionDuration.pause, generation)) {
       return;
     }
 
@@ -313,10 +380,7 @@ class _PromptdRoundFlowPageState
       _phase = PromptdScreenPhase.results;
     });
 
-    if (!await _wait(
-      SDeckMotionDuration.slow,
-      generation,
-    )) {
+    if (!await _wait(SDeckMotionDuration.slow, generation)) {
       return;
     }
 
@@ -324,10 +388,7 @@ class _PromptdRoundFlowPageState
       _showKillReveal = true;
     });
 
-    if (!await _wait(
-      SDeckMotionDuration.slow,
-      generation,
-    )) {
+    if (!await _wait(SDeckMotionDuration.slow, generation)) {
       return;
     }
 
@@ -338,6 +399,9 @@ class _PromptdRoundFlowPageState
 
   void _selectVote(String id) {
     if (_paused ||
+        widget.scenario.submissions.any(
+          (s) => s.playerId == widget.currentPlayerId,
+        ) ||
         _phase != PromptdScreenPhase.voting) {
       return;
     }
@@ -358,57 +422,48 @@ class _PromptdRoundFlowPageState
   @override
   Widget build(BuildContext context) {
     final content = switch (_phase) {
-      PromptdScreenPhase.votingIntroduction =>
-        PromptdAnnouncementView(
-          title: 'Voting Time!',
-          message:
-              widget.roundAmount != null &&
-                  widget.scenario.roundNumber == widget.roundAmount
-              ? 'Climb the bracket to win the final tournament for double points!'
-              : 'Choose your favorite submission for each prompt.',
-        ),
+      PromptdScreenPhase.votingIntroduction => PromptdAnnouncementView(
+        title: 'Voting Time!',
+        message: 'Choose your favorite submission for each prompt.',
+      ),
 
-      PromptdScreenPhase.scenarioReveal =>
-        PromptdScenarioRevealView(
-          scenario: widget.scenario,
-          stage: _revealStage,
-          onPause: _togglePause,
-        ),
+      PromptdScreenPhase.scenarioReveal => PromptdScenarioRevealView(
+        scenario: widget.scenario,
+        stage: _revealStage,
+        onPause: _togglePause,
+      ),
 
-      PromptdScreenPhase.voting =>
-        PromptdVotingPhaseView(
-          scenario: widget.scenario,
-          remainingSeconds: widget.secondsLeft ?? _remainingSeconds,
-          selectedSubmissionId: _selectedSubmissionId,
-          currentPlayerId: widget.currentPlayerId,
-          votingLocked: _paused,
-          onVoteSelected: _selectVote,
-          onPause: _togglePause,
-        ),
+      PromptdScreenPhase.voting => PromptdVotingPhaseView(
+        scenario: widget.scenario,
+        remainingSeconds: widget.secondsLeft ?? _remainingSeconds,
+        selectedSubmissionId: _selectedSubmissionId,
+        currentPlayerId: widget.currentPlayerId,
+        votingLocked: _paused,
+        onVoteSelected: _selectVote,
+        onPause: _togglePause,
+      ),
 
-      PromptdScreenPhase.revealingVotes =>
-        PromptdVotingPhaseView(
-          scenario: widget.scenario,
-          remainingSeconds: 0,
-          selectedSubmissionId: _selectedSubmissionId,
-          currentPlayerId: widget.currentPlayerId,
-          votingLocked: true,
-          revealVotes: true,
-          voteCounts: _revealedVoteCounts,
-          onPause: _togglePause,
-        ),
+      PromptdScreenPhase.revealingVotes => PromptdVotingPhaseView(
+        scenario: widget.scenario,
+        remainingSeconds: 0,
+        selectedSubmissionId: _selectedSubmissionId,
+        currentPlayerId: widget.currentPlayerId,
+        votingLocked: true,
+        revealVotes: true,
+        voteCounts: _revealedVoteCounts,
+        onPause: _togglePause,
+      ),
 
-      PromptdScreenPhase.results =>
-        PromptdResultsPhaseView(
-          scenario: widget.scenario,
-          results: widget.results,
-          display: widget.display,
-          viewerId: widget.currentPlayerId,
-          showVoteMarkers: true,
-          showFinalScores: _showScores,
-          showKillReveal: _showKillReveal,
-          onContinue: widget.onRoundFinished,
-        ),
+      PromptdScreenPhase.results => PromptdResultsPhaseView(
+        scenario: widget.scenario,
+        results: widget.results,
+        display: widget.display,
+        viewerId: widget.currentPlayerId,
+        showVoteMarkers: true,
+        showFinalScores: _showScores,
+        showKillReveal: _showKillReveal,
+        onContinue: widget.onRoundFinished,
+      ),
     };
 
     return Scaffold(
@@ -416,26 +471,52 @@ class _PromptdRoundFlowPageState
       body: Stack(
         children: [
           Positioned.fill(
-            child: AnimatedSwitcher(
-              duration: SDeckMotionDuration.normal,
-              switchInCurve: SDeckMotionCurve.easeInOut,
-              switchOutCurve: SDeckMotionCurve.easeInOut,
-              layoutBuilder: (
-                currentChild,
-                previousChildren,
-              ) {
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ...previousChildren,
-                    if (currentChild != null)
-                      currentChild,
-                  ],
-                );
-              },
-              child: KeyedSubtree(
-                key: ValueKey(_phase),
-                child: content,
+            child: Opacity(
+              opacity: _resultsOpacity,
+              child: AnimatedSwitcher(
+                duration: Duration(
+                  milliseconds:
+                      _phase == PromptdScreenPhase.results ? 1000 : 800,
+                ),
+                transitionBuilder:
+                    (child, animation) => FadeTransition(
+                      opacity: animation.drive(
+                        CurveTween(
+                          curve: const Interval(
+                            0.5,
+                            1,
+                            curve: Curves.easeInOut,
+                          ),
+                        ),
+                      ),
+                      child: child,
+                    ),
+                switchInCurve: SDeckMotionCurve.easeInOut,
+                switchOutCurve: SDeckMotionCurve.easeInOut,
+                layoutBuilder: (currentChild, previousChildren) {
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ...previousChildren,
+                      if (currentChild != null) currentChild,
+                    ],
+                  );
+                },
+                child: KeyedSubtree(
+                  key: ValueKey(
+                    _phase == PromptdScreenPhase.revealingVotes
+                        ? PromptdScreenPhase.voting
+                        : _phase,
+                  ),
+                  child:
+                      _phase == PromptdScreenPhase.votingIntroduction
+                          ? AnimatedOpacity(
+                            opacity: _announcementVisible ? 1 : 0,
+                            duration: const Duration(milliseconds: 500),
+                            child: content,
+                          )
+                          : content,
+                ),
               ),
             ),
           ),

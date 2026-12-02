@@ -109,7 +109,7 @@ class SDeckVotingResults extends StatelessWidget {
           label: entry.rank,
           color: entry.color,
           cardPosition: entry.cardPosition,
-          selected: revealed && winner,
+          selected: revealed && winner && entry.outcome != 'Tie',
           caption: !revealed ? (entry.isCurrentPlayer ? 'You' : null) : null,
           voters: revealed ? entry.voters : const [],
           imagePath: entry.cardImagePath,

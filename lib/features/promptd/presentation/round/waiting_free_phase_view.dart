@@ -30,6 +30,7 @@ class WaitingFreePhaseView extends StatelessWidget {
     this.adTitle = 'Remove Ads?',
     this.adDescription = 'Get Socialdeck+ for more!',
     this.showTimesUp = false,
+    this.onBackToCards,
     this.onPause,
     this.onMore,
     this.onRemoveAds,
@@ -51,6 +52,7 @@ class WaitingFreePhaseView extends StatelessWidget {
   /// Centers the clock and "Time's Up!" over a clear screen.
   final bool showTimesUp;
 
+  final VoidCallback? onBackToCards;
   final VoidCallback? onPause;
   final VoidCallback? onMore;
   final VoidCallback? onRemoveAds;
@@ -88,26 +90,36 @@ class WaitingFreePhaseView extends StatelessWidget {
             Expanded(
               child: _fade(
                 visible: showWait,
-                child: Padding(
-                  padding: const EdgeInsets.all(SDeckSpace.margin16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Center(
-                        child: SDeckTimer(value: timerValue, type: timerType),
-                      ),
-                      const SizedBox(height: SDeckSpace.gap16),
-                      const AspectRatio(
-                        aspectRatio: 1,
-                        child: SDeckVisualPlaceholder(),
-                      ),
-                      const SizedBox(height: SDeckSpace.gap16),
-                      SDeckImageTarget(
-                        title: adTitle,
-                        description: adDescription,
-                        onTap: onRemoveAds,
-                      ),
-                    ],
+                child: SingleChildScrollView(
+                  child: Padding(
+                    padding: const EdgeInsets.all(SDeckSpace.margin16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: SDeckTimer(value: timerValue, type: timerType),
+                        ),
+                        const SizedBox(height: SDeckSpace.gap16),
+                        const AspectRatio(
+                          aspectRatio: 1,
+                          child: SDeckVisualPlaceholder(),
+                        ),
+                        const SizedBox(height: SDeckSpace.gap16),
+                        SDeckImageTarget(
+                          title: adTitle,
+                          description: adDescription,
+                          onTap: onRemoveAds,
+                        ),
+                        if (onBackToCards != null) ...[
+                          const SizedBox(height: SDeckSpace.gap16),
+                          SDeckOutlineButton(
+                            text: 'Back',
+                            onPressed: onBackToCards,
+                            fullWidth: true,
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -151,8 +163,8 @@ Widget _fade({required bool visible, required Widget child}) {
     ignoring: !visible,
     child: AnimatedOpacity(
       opacity: visible ? 1 : 0,
-      duration: SDeckMotionDuration.normal,
-      curve: SDeckMotionCurve.easeIn,
+      duration: const Duration(milliseconds: 500),
+      curve: SDeckMotionCurve.easeInOut,
       child: child,
     ),
   );

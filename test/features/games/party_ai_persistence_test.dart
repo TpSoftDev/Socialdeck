@@ -177,11 +177,12 @@ void main() {
         expect(tester.widget<SDeckOutlineButton>(button).enabled, true);
         await tester.tap(button);
         await tester.pumpAndSettle();
+        expect(find.text('Campus life'), findsOneWidget);
         await tester.tap(find.byKey(const ValueKey('summary-toggle')));
         await tester.pumpAndSettle();
         expect(find.text('1 of 5'), findsOneWidget);
         expect(find.text('“Saved approved example number 0”'), findsOneWidget);
-        expect(find.text('Campus life'), findsOneWidget);
+        expect(find.text('Campus life'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );

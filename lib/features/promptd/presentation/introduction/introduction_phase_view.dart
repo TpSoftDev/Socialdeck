@@ -25,9 +25,11 @@ class IntroductionPhaseView extends StatelessWidget {
     this.showPresents = false,
     this.showArtwork = false,
     this.showTopBar = true,
+    this.fadeDuration = SDeckMotionDuration.normal,
   });
 
   final String presentsLabel;
+  final Duration fadeDuration;
 
   /// False hides "Socialdeck presents...".
   final bool showPresents;
@@ -108,8 +110,8 @@ class IntroductionPhaseView extends StatelessWidget {
   Widget _fade({required bool visible, required Widget child}) {
     return AnimatedOpacity(
       opacity: visible ? 1 : 0,
-      duration: SDeckMotionDuration.normal,
-      curve: SDeckMotionCurve.easeIn,
+      duration: fadeDuration,
+      curve: Curves.easeInOut,
       child: child,
     );
   }
