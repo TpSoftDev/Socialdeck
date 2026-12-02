@@ -716,6 +716,10 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
               return SingleChildScrollView(
                 child: SDeckProfileBottomSheet(
                   title: selected?.name ?? member.name,
+                  background: const SDeckVisualPlaceholder(
+                    asset: SDeckPartyAssets.viewProfileVibrantYellow,
+                    borderRadius: BorderRadius.zero,
+                  ),
                   avatarIndicatorType: SDeckAvatarIndicatorType.textOnly,
                   avatarIndicatorText:
                       !active
@@ -1077,7 +1081,7 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
           _selectedCardsMethodTitle = 'Camera Roll';
           _selectedCardsMethodDescription =
               'Pick 7 photos from your phone.';
-          _selectedCardsAsset = null;
+          _selectedCardsAsset = SDeckPartyAssets.cameraRollLarge;
         });
     }
   }

@@ -36,8 +36,6 @@ Future<PartyPickCardsMethod?> showPartyPickCardsSheet({
         description: 'Handpick 7 cards from one deck.',
         background: const SDeckVisualPlaceholder(
           asset: SDeckPartyAssets.singleDeck,
-          fit: BoxFit.cover,
-          alignment: Alignment.centerRight,
           borderRadius: BorderRadius.zero,
         ),
         onTap: () {
@@ -52,8 +50,6 @@ Future<PartyPickCardsMethod?> showPartyPickCardsSheet({
         description: 'Handpick all 7 cards yourself.',
         background: const SDeckVisualPlaceholder(
           asset: SDeckPartyAssets.freeToChoose,
-          fit: BoxFit.cover,
-          alignment: Alignment.centerRight,
           borderRadius: BorderRadius.zero,
         ),
         onTap: () {
@@ -66,6 +62,10 @@ Future<PartyPickCardsMethod?> showPartyPickCardsSheet({
       SDeckImageTarget(
         title: 'Camera Roll',
         description: 'Pick 7 photos from your phone.',
+        background: const SDeckVisualPlaceholder(
+          asset: SDeckPartyAssets.cameraRoll,
+          borderRadius: BorderRadius.zero,
+        ),
         onTap: () {
           method = PartyPickCardsMethod.cameraRoll;
           Navigator.of(context, rootNavigator: true).pop();

@@ -193,6 +193,7 @@ class _PartyHomeControlsState extends ConsumerState<PartyHomeControls> {
           title: 'Create Party',
           description: 'Start a new game',
           background: const SDeckVisualPlaceholder(
+            asset: SDeckHomeAssets.createParty,
             borderRadius: BorderRadius.zero,
           ),
           onTap: () => openPartyFlow(context, ref, joining: false),
@@ -202,6 +203,7 @@ class _PartyHomeControlsState extends ConsumerState<PartyHomeControls> {
           title: 'Join a Party',
           description: 'Insert a game code',
           background: const SDeckVisualPlaceholder(
+            asset: SDeckHomeAssets.joinParty,
             borderRadius: BorderRadius.zero,
           ),
           onTap: () => openPartyFlow(context, ref, joining: true),

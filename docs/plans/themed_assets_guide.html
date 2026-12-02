@@ -368,13 +368,14 @@
       <nav>
         <a href="#overview">1. Architecture Overview</a>
         <a href="#api">2. Core API Reference</a>
-        <a href="#usage">3. Usage Patterns</a>
-        <a href="#shared-rule">4. Shared-Asset Rule</a>
-        <a href="#party-registry">5. Party Registry (33 Artworks)</a>
-        <a href="#quirks">6. Filename Quirks</a>
-        <a href="#new-module">7. New-Module Adoption</a>
-        <a href="#guardrails">8. Guardrail Unit Test</a>
-        <a href="#plan">9. Implementation Plan</a>
+        <a href="#frames">3. Why the Frame Lives on the Token</a>
+        <a href="#usage">4. Usage Patterns</a>
+        <a href="#shared-rule">5. Shared-Asset Rule</a>
+        <a href="#party-registry">6. Party Registry (33 Artworks)</a>
+        <a href="#quirks">7. Filename Quirks</a>
+        <a href="#new-module">8. New-Module Adoption</a>
+        <a href="#guardrails">9. Guardrail Unit Test</a>
+        <a href="#plan">10. Implementation Plan</a>
       </nav>
     </aside>
 
@@ -389,7 +390,7 @@
         <div class="meta-row">
           <span class="pill">Audience: Front-End Engineers</span>
           <span class="pill">Theme Pipeline: ThemeMode.system</span>
-          <span class="pill">Status: Phases 1 &amp; 2 Complete (Party Wired)</span>
+          <span class="pill">Status: Frame contract added (Home + Party)</span>
           <span class="pill">Markdown Twin: docs/plans/THEMED_ASSETS_GUIDE.md</span>
         </div>
       </header>
@@ -414,7 +415,7 @@
           <div class="mini-card">
             <div class="eyebrow">Layer 1 · Core Token</div>
             <h4><code>SDeckThemedAsset</code></h4>
-            <p>Immutable value object holding <code>light</code> + optional <code>dark</code> path and resolving from <code>Brightness</code>.</p>
+            <p>Holds the light and dark paths, plus the Figma frame (<code>frameWidth</code>, <code>frameHeight</code>) and <code>alignment</code> for that one picture.</p>
           </div>
           <div class="mini-card">
             <div class="eyebrow">Layer 2 · Module Registry</div>
@@ -424,7 +425,7 @@
           <div class="mini-card">
             <div class="eyebrow">Layer 3 · Display Widget</div>
             <h4><code>SDeckVisualPlaceholder</code></h4>
-            <p>Accepts an optional <code>asset</code> parameter; reads <code>Theme.of(context).brightness</code> or falls back to checkered background.</p>
+            <p>Reads the theme for light or dark. When the token has a frame, the widget locks the box to that frame. A null asset stays the checker.</p>
           </div>
         </div>
 
@@ -444,7 +445,7 @@
             <rect x="20" y="56" width="210" height="74" rx="10" fill="var(--surface)" stroke="var(--text)" stroke-width="1.5"></rect>
             <text x="34" y="75" font-size="11" font-weight="700" fill="var(--accent)">LAYER 1 · TOKEN</text>
             <text x="125" y="98" text-anchor="middle" font-size="13.5" font-weight="600" font-family="ui-monospace, Menlo, monospace" fill="var(--text)">SDeckThemedAsset</text>
-            <text x="125" y="117" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">light, dark?, resolve()</text>
+            <text x="125" y="117" text-anchor="middle" font-size="11.5" fill="var(--text-muted)">paths + Figma frame</text>
 
             <!-- Arrow 1 -> 2 -->
             <line x1="230" y1="93" x2="274" y2="93" stroke="var(--text)" stroke-width="1.5" marker-end="url(#arr)"></line>
@@ -498,41 +499,28 @@
 
         <h3>2.1 <code>SDeckThemedAsset</code></h3>
         <p>Target path: <code>lib/design_system/tokens/assets/sdeck_themed_asset.dart</code> (re-exported from <code>lib/design_system/index.dart</code>).</p>
-<pre><code>import 'package:flutter/material.dart';
+<pre><code>const SDeckThemedAsset({
+  required this.light,
+  required String this.dark,
+  this.frameWidth,   // Figma frame for THIS picture
+  this.frameHeight,
+  this.alignment = Alignment.center,
+});
 
-class SDeckThemedAsset {
-  /// Standard pair with distinct Light Mode and Dark Mode PNGs.
-  const SDeckThemedAsset({
-    required this.light,
-    required String this.dark,
-  }) : isPendingDark = false;
+// Same optional frame on .shared() and .pendingDark().
 
-  /// Single artwork intentionally shared across both Light and Dark modes
-  /// (e.g., exports suffixed with `LM&amp;DM.png`).
-  const SDeckThemedAsset.shared(String path)
-      : light = path,
-        dark = null,
-        isPendingDark = false;
+bool get hasFrame =&gt; frameWidth != null &amp;&amp; frameHeight != null
+    &amp;&amp; frameWidth! &gt; 0 &amp;&amp; frameHeight! &gt; 0;
 
-  /// Temporary light-only entry when the Dark Mode export has not arrived yet.
-  /// Falls back to [light] while remaining searchable in asset audits.
-  const SDeckThemedAsset.pendingDark(String path)
-      : light = path,
-        dark = null,
-        isPendingDark = true;
+double get aspectRatio =&gt; hasFrame ? frameWidth! / frameHeight! : 1;
 
-  final String light;
-  final String? dark;
-  final bool isPendingDark;
-
-  String resolve(Brightness brightness) =&gt;
-      brightness == Brightness.dark ? (dark ?? light) : light;
-
-  String resolveFor(BuildContext context) =&gt;
-      resolve(Theme.of(context).brightness);
-
-  List&lt;String&gt; get paths =&gt; dark == null ? [light] : [light, dark!];
-}</code></pre>
+String resolve(Brightness brightness) =&gt;
+    brightness == Brightness.dark ? (dark ?? light) : light;</code></pre>
+        <p>
+          <code>frameWidth</code> and <code>frameHeight</code> are the Figma frame, not a second copy of the pixel size.
+          A large lobby PNG is <strong>1320×384</strong> (440×128 at 3×). The Figma card is <strong>370×128</strong>.
+          The token stores <code>370</code> and <code>128</code>. The extra width in the file is the bleed Figma already hides.
+        </p>
 
         <h3>2.2 <code>SDeckVisualPlaceholder</code> (Backwards-Compatible Update)</h3>
         <p>
@@ -540,91 +528,116 @@ class SDeckThemedAsset {
           All existing call sites without <code>asset</code> continue rendering the checkered placeholder until their artwork is ready.
         </p>
         <div class="callout info">
-          <strong>Default <code>BoxFit</code> is <code>BoxFit.contain</code> (not <code>cover</code>):</strong>
-          <code>SDeckVisualPlaceholder</code> defaults to <code>fit: BoxFit.contain</code> and <code>alignment: Alignment.center</code> so raster artwork is never silently cropped if a container's aspect ratio drifts from the PNG. Both <code>fit</code> and <code>alignment</code> remain overridable for full-bleed or right-anchored slots (e.g., <code>fit: BoxFit.cover, alignment: Alignment.centerRight</code> on target cards).
+          <strong>A framed token ignores the widget's <code>fit</code> and <code>alignment</code>.</strong>
+          Those two arguments still exist for a checker, or for an old token that has no frame yet.
+          With no frame, the placeholder still expands and uses <code>BoxFit.contain</code>, so a missing frame letterboxes instead of cutting the character.
+          With a frame, the placeholder wraps itself in <code>AspectRatio(frameWidth / frameHeight)</code> and paints <code>BoxFit.cover</code> using the token's alignment.
         </div>
-<pre><code>class SDeckVisualPlaceholder extends StatelessWidget {
-  const SDeckVisualPlaceholder({
-    super.key,
-    this.width,
-    this.height,
-    this.borderRadius,
-    this.asset,
-    this.fit = BoxFit.contain,
-    this.alignment = Alignment.center,
-  });
+<pre><code>final bool framed = asset?.hasFrame ?? false;
+final String assetPath =
+    asset?.resolveFor(context) ?? SDeckIcon.checkeredBackground;
 
-  final double? width;
-  final double? height;
-  final BorderRadius? borderRadius;
+final Widget image = Container(
+  decoration: BoxDecoration(
+    image: DecorationImage(
+      image: AssetImage(assetPath),
+      fit: framed ? BoxFit.cover : fit,
+      alignment: framed ? asset!.alignment : alignment,
+    ),
+  ),
+);
 
-  /// When null, displays the checkered placeholder.
-  /// When set, resolves LM or DM automatically from Theme.of(context).brightness.
-  final SDeckThemedAsset? asset;
+if (!framed) return image;
+return AspectRatio(aspectRatio: asset!.aspectRatio, child: image);</code></pre>
+        <p>
+          The card, the carousel, and the Game Code banner let that aspect ratio set the height.
+          The 4pt stroke is drawn with <code>foregroundDecoration</code> and <code>strokeAlignInside</code>,
+          so the border sits on top of the picture. It does not shrink the box from 370×128 down to about 362×120.
+        </p>
+      </section>
 
-  /// Defaults to [BoxFit.contain] so images are never cropped unexpectedly.
-  final BoxFit fit;
-
-  /// Defaults to [Alignment.center]; override (e.g. [Alignment.centerRight])
-  /// for cards whose illustration sits flush on one side.
-  final AlignmentGeometry alignment;
-
-  @override
-  Widget build(BuildContext context) {
-    final String assetPath =
-        asset?.resolveFor(context) ?? SDeckIcon.checkeredBackground;
-
-    return Container(
-      width: width ?? double.infinity,
-      height: height ?? double.infinity,
-      decoration: BoxDecoration(
-        borderRadius:
-            borderRadius ?? BorderRadius.circular(SDeckRadius.borderRadius16),
-        color: context.semantic.surfaceVariant,
-        image: DecorationImage(
-          image: AssetImage(assetPath),
-          fit: fit,
-          alignment: alignment,
-        ),
-      ),
-    );
-  }
-}</code></pre>
+      <!-- 3. Why the frame lives on the token -->
+      <section class="card" id="frames">
+        <h2>3. Why the Frame Lives on the Token</h2>
+        <p>
+          The first version of this API only answered which file to load, light or dark.
+          Pictures in this product are different shapes on purpose: a 4:1 setup banner, a 370×84 row,
+          a 370×128 lobby card, a tall What's New carousel, and a Game Code strip.
+          <code>BoxFit.contain</code> was the safety default so a wrong box would letterbox instead of cutting a character.
+        </p>
+        <p>
+          Screens then started passing their own fix. Row cards passed <code>BoxFit.cover</code> and
+          <code>Alignment.centerRight</code>. The lobby card passed <code>cover</code> and center.
+          Game Code needed its own <code>cover</code> because its file is a different shape from the dialog slot.
+          That is the special-case habit. It has to be repeated on every new screen, and the crop changes
+          whenever the parent box changes.
+        </p>
+        <div class="callout warn">
+          <strong>What was actually wrong on the lobby card.</strong>
+          Figma <code>largeImageTarget</code> (node 6535:11793) is <strong>370×128</strong>.
+          <code>Camera Roll Large</code> and <code>pickSevenCardsStatic</code> are <strong>1320×384</strong>, which is 440×128 at 3×.
+          The app asked for a minimum height of 128, then the 4pt border ate 4pt on every side, so the picture was painted at about <strong>362×120</strong>.
+          <code>BoxFit.cover</code> filled that shorter hole and the tiles looked zoomed. The character in Figma looks fitted because Figma clips the same 70pt of side bleed on a true 370×128 frame.
+        </div>
+        <p>
+          Putting one shared size, such as 370×128, on every picture would bring that cropping back.
+          Game Code, the 4:1 heroes, and What's New would be forced into the lobby card.
+          Each token keeps <em>its own</em> frame, written once next to the file paths.
+          A screen never passes <code>fit</code>, alignment, or a height for that picture again.
+        </p>
+        <table>
+          <thead>
+            <tr><th>Picture family</th><th>Frame on the token</th><th>Alignment</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Home rows: Create Party, Join a Party, Tutorial. Party rows: Single Deck, Free to Choose, Random, spice cards, Custom AI, Normal Funny</td><td>370 × 84</td><td><code>centerRight</code></td></tr>
+            <tr><td>Lobby large cards: Pick 7, Camera Roll Large, Single Deck Large, Free to Choose Large</td><td>370 × 128</td><td><code>center</code></td></tr>
+            <tr><td>What's New carousel</td><td>370 × 454</td><td><code>center</code></td></tr>
+            <tr><td>Setup heroes: Playing With, Topics, How Far</td><td>370 × 92.5 (4:1)</td><td><code>center</code></td></tr>
+            <tr><td>Status heroes: Example Look, Generating, Finalizing, Games Coming Soon</td><td>370 × 185 (2:1)</td><td><code>center</code></td></tr>
+            <tr><td>Im Ready, Prompts Complete</td><td>1 × 1</td><td><code>center</code></td></tr>
+            <tr><td>Leave, Kick, Disband, Change Name</td><td>1155 × 384 (the file's own shape)</td><td><code>center</code></td></tr>
+            <tr><td>Party Game Code</td><td>1320 × 366</td><td><code>center</code></td></tr>
+            <tr><td>Home Game Code</td><td>1155 × 366</td><td><code>center</code></td></tr>
+            <tr><td>View Profile banners</td><td>1320 × 246</td><td><code>center</code></td></tr>
+            <tr><td>Prompt'd Preview</td><td>435 × 100</td><td><code>centerRight</code></td></tr>
+          </tbody>
+        </table>
+        <p>
+          Width follows the screen. Height follows <code>frameWidth / frameHeight</code>.
+          A small phone and an iPad keep the same window Figma shows. The extra side pixels in a 440-wide export stay outside a 370-wide frame, which is the same clip Figma already makes.
+          <code>SDeckImageTarget</code> and <code>SDeckSelectionTargetCard</code> still cap width at 482 so a tablet card does not grow without a limit.
+        </p>
+        <div class="callout rule">
+          <strong>Rule for the next module:</strong>
+          register the paths and that picture's frame in the same token.
+          The call site is only <code>SDeckVisualPlaceholder(asset: token)</code>.
+          Do not pass <code>fit</code> or <code>alignment</code> there, and do not wrap the placeholder in a second <code>AspectRatio</code> or a fixed height.
+        </div>
       </section>
 
       <!-- 3. Usage Patterns -->
       <section class="card" id="usage">
-        <h2>3. Usage Patterns</h2>
-
-        <h3>Direct Placeholder Replacement</h3>
-<pre><code>// Invite Sheet — Game Code background (sdeck_friend_sheet.dart)
-Positioned.fill(
-  child: SDeckVisualPlaceholder(
-    asset: SDeckPartyAssets.gameCode,
-    borderRadius: radius,
-  ),
-)</code></pre>
-
-        <h3>Shared Scaffolds &amp; Responsive Hero Banners (<code>AspectRatio</code>, Never Fixed Height)</h3>
+        <h2>4. Usage Patterns</h2>
         <p>
-          Custom AI Setup reuses <code>_PromptCustomSetupScaffold</code> across multiple steps
-          (<code>prompt_custom_setup_page.dart</code>). Always size full-width hero banners with
-          <code>AspectRatio</code>—never a hardcoded pixel height—so artwork scales cleanly from
-          iPhone SE (~86pt tall) through iPhone 16 Pro (92.5pt) up to iPad (184pt+) with zero cropping
-          or letterboxing:
+          Every framed picture uses the same call. The token already knows the light file, the dark file, the frame, and which edge the character sits on.
         </p>
-        <ul>
-          <li><strong>Steps 1–3 &amp; Keywords (<code>Playing With</code>, <code>Topics</code>, <code>How Far</code>):</strong> <code>AspectRatio(aspectRatio: 370 / 92.5)</code> (<strong>4:1</strong>, matching Figma v0.2 <code>Updated 10/27</code>).</li>
-          <li><strong>Step 5 &amp; Loading States (<code>Example Look</code>, <code>Generating</code>, <code>Finalizing</code>):</strong> <code>AspectRatio(aspectRatio: 370 / 185)</code> (<strong>2:1</strong>).</li>
-          <li><strong>Complete State (<code>Prompts Complete</code>):</strong> <code>AspectRatio(aspectRatio: 1)</code> (<strong>1:1</strong>).</li>
-        </ul>
-<pre><code>AspectRatio(
-  aspectRatio: heroAspectRatio, // 370 / 92.5 (4:1) for steps 1–3; 370 / 185 (2:1) for step 5
-  child: SDeckVisualPlaceholder(
-    asset: heroAsset,
-    fit: BoxFit.cover,
-  ),
+
+        <h3>The only call site</h3>
+<pre><code>SDeckVisualPlaceholder(
+  asset: SDeckHomeAssets.createParty,
+  borderRadius: BorderRadius.zero,
 )</code></pre>
+        <p>
+          Game Code is the same call with <code>SDeckPartyAssets.gameCode</code>. Its frame is 1320×366, so the banner height follows that ratio. It no longer needs a one-off <code>BoxFit.cover</code>.
+        </p>
+
+        <h3>Hero banners</h3>
+        <p>
+          Playing With, Topics, and How Far are 370×92.5 on the token. Example Look, Generating, and Finalizing are 370×185. Prompts Complete is 1×1.
+          The placeholder builds the <code>AspectRatio</code> itself. An outer <code>AspectRatio</code> with the same ratio is harmless. An outer ratio that disagrees with the token will fight it, so new screens should not add one.
+        </p>
+<pre><code>SDeckVisualPlaceholder(asset: SDeckPartyAssets.playingWith)</code></pre>
 
         <h3>Dialogs (<code>SDeckDialog</code>, <code>SDeckInputDialog</code>, <code>SDeckStepDialog</code>)</h3>
 <pre><code>SDeckDialog(
@@ -638,44 +651,29 @@ Positioned.fill(
   ...
 )</code></pre>
 
-        <h3>Target Cards (<code>SDeckImageTarget</code>, <code>SDeckSelectionTargetCard</code>, <code>_PromptGameTarget</code>)</h3>
+        <h3>Target cards</h3>
         <p>
-          Horizontal selection cards (<code>Play Prompt'd</code> options, <code>Pick 7 Cards</code> sheet options,
-          Custom Setup spice cards, and the Game Library <code>Prompt'd</code> card) use wide backgrounds
-          (~5.24:1 for <code>imageTarget</code>, ~4.35:1 for <code>gameTarget</code>) whose illustration sits on the
-          right edge while the left side holds clean gradient space for text. Follow both rules on these cards:
+          <code>SDeckImageTarget</code> and <code>SDeckSelectionTargetCard</code> look at the background.
+          When it is a framed <code>SDeckVisualPlaceholder</code>, that frame sets the card height and the text is overlaid.
+          Row tokens such as <code>singleDeck</code> already use <code>Alignment.centerRight</code>, so the character stays on the right.
+          Lobby tokens such as <code>pickSevenCards</code> use <code>Alignment.center</code> inside 370×128.
+          The cards still cap width at 482. The Game Library card still caps at 435.
         </p>
-        <ul>
-          <li>
-            <strong>Use <code>fit: BoxFit.cover</code> + <code>alignment: Alignment.centerRight</code>:</strong>
-            anchors the right-side illustration flush to the card edge and trims only empty left gradient across all iPhone widths (SE through Pro Max).
-            <em>(Exception: full-bleed centered cards like the lobby <code>Pick 7 Cards</code> tile use default <code>Alignment.center</code> with <code>BoxFit.cover</code>.)</em>
-          </li>
-          <li>
-            <strong>Respect the built-in <code>maxWidth</code> cap for iPad / tablets:</strong>
-            <code>SDeckImageTarget</code> and <code>SDeckSelectionTargetCard</code> default to <code>maxWidth: 482.0</code>, and the Game Library card (<code>_PromptGameTarget</code>) caps at <code>435.0</code> via <code>LayoutBuilder</code> + <code>ConstrainedBox</code> (preserving parent height constraints). Without this cap, wide iPad viewports flip <code>BoxFit.cover</code> into width-matching mode and crop the top and bottom of right-side icons.
-          </li>
-        </ul>
-<pre><code>// Right-anchored card (e.g., Pick 7 Cards sheet, Play Prompt'd sheet, Spice cards)
-SDeckImageTarget(
+<pre><code>SDeckImageTarget(
   title: 'Single Deck',
   description: 'Handpick 7 cards from one deck.',
   background: const SDeckVisualPlaceholder(
     asset: SDeckPartyAssets.singleDeck,
-    fit: BoxFit.cover,
-    alignment: Alignment.centerRight,
     borderRadius: BorderRadius.zero,
   ),
   onTap: onSingleDeck,
 )
 
-// Centered full-bleed card (e.g., Lobby Pick 7 Cards large tile)
 SDeckImageTarget(
   title: 'Pick 7 Cards',
   description: 'Choose from one or many decks.',
   background: const SDeckVisualPlaceholder(
     asset: SDeckPartyAssets.pickSevenCards,
-    fit: BoxFit.cover,
     borderRadius: BorderRadius.zero,
   ),
   onTap: onPickCards,
@@ -691,7 +689,7 @@ SDeckImageTarget(
 
       <!-- 4. Shared Asset Rule -->
       <section class="card" id="shared-rule">
-        <h2>4. Shared-Asset Rule (Cross-Module Deduplication)</h2>
+        <h2>5. Shared-Asset Rule (Cross-Module Deduplication)</h2>
         <div class="callout rule">
           <strong>Rule: Never duplicate artwork across feature folders.</strong>
           If an artwork is used by 2 or more modules, place one canonical copy in <code>assets/Shared/</code> and expose it from <code>SDeckSharedAssets</code>.
@@ -717,7 +715,7 @@ SDeckImageTarget(
 
       <!-- 5. Party Registry Map -->
       <section class="card" id="party-registry">
-        <h2>5. <code>SDeckPartyAssets</code> Complete Registry Map (33 Artworks)</h2>
+        <h2>6. <code>SDeckPartyAssets</code> Complete Registry Map (33 Artworks)</h2>
         <p>
           Verified against Figma (<code>Socialdeck - Party</code> → <code>↳ 🌟 Polished</code>):
           <strong>27 Party-specific artworks + 6 shared <code>View Profile</code> banners = 33 unique artworks</strong>
@@ -755,8 +753,8 @@ SDeckImageTarget(
               </tr>
               <tr>
                 <td>Card Pick (Large)</td>
-                <td><code>singleDeckLarge</code>, <code>freeToChooseLarge</code>, <code>randomLarge</code></td>
-                <td><code>Single Deck Large</code>, <code>Free to Choose Large</code>, <code>Random Large</code> (<code>LM</code>/<code>DM</code>)</td>
+                <td><code>singleDeckLarge</code>, <code>freeToChooseLarge</code>, <code>cameraRollLarge</code></td>
+                <td><code>Single Deck Large</code>, <code>Free to Choose Large</code>, <code>Camera Roll Large</code> (<code>LM</code>/<code>DM</code>)</td>
                 <td><span class="tag lm">3 pairs</span></td>
               </tr>
               <tr>
@@ -846,7 +844,7 @@ SDeckImageTarget(
               </tr>
               <tr>
                 <td><strong>Pick 7 Cards Sheet (3rd Option)</strong></td>
-                <td>Figma specifies <strong>Random</strong> (<code>SDeckPartyAssets.random</code>), whereas <code>party_pick_cards_sheet.dart</code> currently implements <strong>Camera Roll</strong> (<code>PartyPickCardsMethod.cameraRoll</code>).</td>
+                <td>Figma specifies <strong>Random</strong> (<code>SDeckPartyAssets.cameraRoll</code>), whereas <code>party_pick_cards_sheet.dart</code> currently implements <strong>Camera Roll</strong> (<code>PartyPickCardsMethod.cameraRoll</code>).</td>
                 <td>Align option with product/design; keep Camera Roll on default placeholder until Random is implemented or art is updated.</td>
               </tr>
               <tr>
@@ -861,7 +859,7 @@ SDeckImageTarget(
 
       <!-- 6. Filename Quirks -->
       <section class="card" id="quirks">
-        <h2>6. Known Filename Quirks Across Asset Folders</h2>
+        <h2>7. Known Filename Quirks Across Asset Folders</h2>
         <p>
           Explicit registry entries protect call sites from filename differences, but normalize broken
           exports before registering each module:
@@ -937,7 +935,7 @@ SDeckImageTarget(
 
       <!-- 7. New Module Adoption -->
       <section class="card" id="new-module">
-        <h2>7. Step-by-Step: Adopting in a New Module</h2>
+        <h2>8. Step-by-Step: Adopting in a New Module</h2>
         <p>Follow these 6 steps to wire LM/DM assets in <strong>Prompt'd</strong>, <strong>Decks</strong>, <strong>Social</strong>, <strong>Onboarding</strong>, or any future game — with zero edits to <code>SDeckAppTheme</code>:</p>
         <ol>
           <li><strong>Audit &amp; normalize files</strong> in <code>assets/&lt;Module&gt;/</code> (visually confirm LM vs DM, remove duplicates, move cross-module art to <code>assets/Shared/</code>).</li>
@@ -945,15 +943,16 @@ SDeckImageTarget(
 <pre><code>flutter:
   assets:
     - assets/Shared/
+    - assets/Home/
     - assets/Party/
     - assets/Promptd/
     - assets/Decks/
     - assets/Social/</code></pre>
           </li>
-          <li><strong>Create the registry file</strong> (e.g., <code>lib/design_system/tokens/assets/promptd_assets.dart</code>), grouped by Figma sections, and include <code>static const List&lt;SDeckThemedAsset&gt; all</code>.</li>
+          <li><strong>Create the registry file</strong> (e.g., <code>lib/design_system/tokens/assets/promptd_assets.dart</code>), grouped by Figma sections. On every token set <code>frameWidth</code>, <code>frameHeight</code>, and <code>alignment</code> from that picture's Figma frame, and include <code>static const List&lt;SDeckThemedAsset&gt; all</code>.</li>
           <li><strong>Export it</strong> from <code>lib/design_system/tokens/assets/index.dart</code>.</li>
           <li><strong>Add <code>all</code> to the guardrail test</strong> (<code>test/design_system/themed_assets_test.dart</code>).</li>
-          <li><strong>Swap placeholders at call sites</strong> using <code>SDeckVisualPlaceholder(asset: SDeck&lt;Module&gt;Assets.&lt;token&gt;)</code> and verify both appearances via OS Light/Dark mode.</li>
+          <li><strong>Swap placeholders at call sites</strong> with <code>SDeckVisualPlaceholder(asset: SDeck&lt;Module&gt;Assets.&lt;token&gt;)</code> only. Do not pass <code>fit</code>, <code>alignment</code>, or a fixed height. Verify light and dark, and confirm the card height matches the Figma frame on a narrow phone and on iPad.</li>
         </ol>
 
         <h3>Note for Onboarding / Login / Welcome</h3>
@@ -972,7 +971,7 @@ SDeckImageTarget(
 
       <!-- 8. Guardrail Unit Test -->
       <section class="card" id="guardrails">
-        <h2>8. Guardrail Unit Test</h2>
+        <h2>9. Guardrail Unit Test</h2>
         <p>
           Because Flutter validates asset paths only at runtime, add
           <code>test/design_system/themed_assets_test.dart</code> to catch typos, missing
@@ -1018,7 +1017,7 @@ void main() {
 
       <!-- 9. Phased Implementation Plan -->
       <section class="card" id="plan">
-        <h2>9. Phased Rollout Plan</h2>
+        <h2>10. Phased Rollout Plan</h2>
 
         <div class="phase-head">
           <h3>Phase 1 — Foundation, Core Tokens &amp; Guardrail Tests</h3>
@@ -1038,7 +1037,8 @@ void main() {
         <ul class="phase-list">
           <li class="done">Walked <code>Socialdeck - Party</code> (<code>↳ 🌟 Polished</code>, v0.2) section by section and wired all verified Party slots across Invite Sheet, Lobby Cards &amp; Pick 7 Cards sheet, Ready View, Kick/Leave/Disband/Change Name dialogs, Game Library, Play Prompt'd sheet, and Custom AI Setup steps &amp; status screens.</li>
           <li class="done">Updated Custom Setup steps 1–3 (and keywords) hero banners to responsive <code>AspectRatio(370 / 92.5)</code> (4:1), keeping 2:1 for Step 5 / Generating / Finalizing and 1:1 for Complete.</li>
-          <li class="done">Applied <code>BoxFit.cover</code> + <code>Alignment.centerRight</code> and responsive <code>maxWidth</code> caps (<code>482pt</code> on <code>SDeckImageTarget</code> / <code>SDeckSelectionTargetCard</code>, <code>435pt</code> on <code>_PromptGameTarget</code>) to prevent iPad vertical cropping.</li>
+          <li class="done">Applied <code>BoxFit.cover</code> + <code>Alignment.centerRight</code> at individual call sites, and kept the <code>maxWidth</code> caps (<code>482pt</code> on image and selection cards, <code>435pt</code> on the game card). Those per-screen fits are what Section 3 replaces.</li>
+          <li class="done">Moved the Figma frame onto <code>SDeckThemedAsset</code>. Party and Home tokens now carry their own frame and alignment. <code>SDeckVisualPlaceholder</code> locks the box to that frame, and the card border is painted on top of the picture. Home What's New, Create Party, Join a Party, and Tutorial use this path.</li>
           <li class="done">Documented the 4 open Party items (View Profile banners, Rive <code>PlayerCard</code> avatars, Camera Roll vs. Random, spice card copy) in Section 5.</li>
         </ul>
 

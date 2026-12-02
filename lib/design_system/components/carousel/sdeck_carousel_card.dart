@@ -26,6 +26,7 @@ import '../../tokens/colors/index.dart';
 import '../../tokens/icons/index.dart';
 import '../../tokens/spacing/index.dart';
 import '../pagination/sdeck_pagination_indicator.dart';
+import '../placeholders/sdeck_visual_placeholder.dart';
 
 //============================ SDeckCarouselCard =============================//
 /// A framed carousel card displaying a single page of paged content with a
@@ -85,36 +86,49 @@ class SDeckCarouselCard extends StatelessWidget {
     // [height] must be finite when this card sits in a scrollable column; null
     // or non-finite values would give the inner [Stack] unbounded height and
     // huge [RenderFlex] overflows.
+    final Widget? carouselBackground = background;
+    final bool frameSizesCard =
+        carouselBackground is SDeckVisualPlaceholder &&
+        carouselBackground.sizesToFrame;
     final double layoutHeight = switch (height) {
       null => 280.0,
       final double h when h.isFinite && h > 0 => h,
       _ => 280.0,
     };
 
-    return SizedBox(
+    final Widget framed = Container(
       width: double.infinity,
-      height: layoutHeight,
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.semantic.surface,
-          borderRadius: outerRadius,
-          border: Border.all(
-            color: context.component.carouselBorder,
-            width: stroke,
-          ),
+      height: frameSizesCard ? null : layoutHeight,
+      decoration: BoxDecoration(
+        color: context.semantic.surface,
+        borderRadius: outerRadius,
+      ),
+      foregroundDecoration: BoxDecoration(
+        borderRadius: outerRadius,
+        border: Border.all(
+          color: context.component.carouselBorder,
+          width: stroke,
+          strokeAlign: BorderSide.strokeAlignInside,
         ),
-        child: ClipRRect(
-          borderRadius: outerRadius,
-          child: Stack(
-            children: <Widget>[
+      ),
+      child: ClipRRect(
+        borderRadius: outerRadius,
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: <Widget>[
+            if (frameSizesCard)
+              IgnorePointer(child: carouselBackground)
+            else
               _buildBackground(context),
-              _buildContent(context),
-              _buildArrows(context),
-            ],
-          ),
+            _buildContent(context),
+            _buildArrows(context),
+          ],
         ),
       ),
     );
+
+    if (frameSizesCard) return framed;
+    return SizedBox(width: double.infinity, height: layoutHeight, child: framed);
   }
 
   //*************************** Helper Methods *****************************//

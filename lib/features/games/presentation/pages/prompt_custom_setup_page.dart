@@ -76,7 +76,6 @@ class _PromptCustomSetupState extends ConsumerState<PromptCustomSetupPage> {
     return _PromptCustomSetupScaffold(
       question: 'Who are you playing with?',
       heroAsset: SDeckPartyAssets.playingWith,
-      heroAspectRatio: 370 / 92.5,
       // IA: Frontend shell placeholder built from existing team components.
       // Frontend team: confirm composition against Figma; keep the wired logic.
       child: Column(
@@ -183,7 +182,6 @@ class _PromptCustomSetupOtherState extends ConsumerState<PromptCustomSetupOtherP
     return _PromptCustomSetupScaffold(
       question: 'Who are you playing with?',
       heroAsset: SDeckPartyAssets.playingWith,
-      heroAspectRatio: 370 / 92.5,
       child: _SetupEnvironment(
         placeholder: 'Enter a group/setting',
         onNext: () {
@@ -258,7 +256,6 @@ class _PromptCustomSetupMoodStage
       current: 2,
       question: 'What topics do you want to see?',
       heroAsset: SDeckPartyAssets.topics,
-      heroAspectRatio: 370 / 92.5,
       // IA: Frontend shell placeholder using the team's existing controls.
       // Frontend team: finalize artwork/spacing; retain multi-select validation.
       child: Column(
@@ -335,7 +332,6 @@ class _PromptCustomSetupMoodOtherState extends ConsumerState<PromptCustomSetupMo
       current: 2,
       question: 'What is the mood?',
       heroAsset: SDeckPartyAssets.topics,
-      heroAspectRatio: 370 / 92.5,
       child: _SetupEnvironment(
         placeholder: 'Enter a mood/vibe',
         onNext: () { 
@@ -402,7 +398,6 @@ class _IntensityState extends ConsumerState<PromptCustomSetupIntensityPage> {
       current: 3,
       question: 'How far should we go?',
       heroAsset: SDeckPartyAssets.howFar,
-      heroAspectRatio: 370 / 92.5,
       // IA: Frontend shell: reuse app cards and the exact existing settings switch.
       // Frontend team: finalize selected-card styling and artwork.
       child: Column(
@@ -423,8 +418,6 @@ class _IntensityState extends ConsumerState<PromptCustomSetupIntensityPage> {
                         description: style.$3,
                         background: SDeckVisualPlaceholder(
                           asset: style.$4,
-                          fit: BoxFit.cover,
-                          alignment: Alignment.centerRight,
                           borderRadius: BorderRadius.zero,
                         ),
                         onTap: () => actions.updateStyleLevel(style.$1),
@@ -582,7 +575,6 @@ class _PromptCustomSetupKeywordsState extends ConsumerState<PromptCustomSetupKey
       current: 4,
       question: 'Include any keywords & topics?',
       heroAsset: SDeckPartyAssets.topics,
-      heroAspectRatio: 370 / 92.5,
       child: _SetupEnvironment(
         label: 'Keywords & Topics',
         placeholder: 'Enter one/many things',
@@ -1310,14 +1302,12 @@ class _PromptCustomSetupScaffold extends StatelessWidget {
     required this.question,
     this.current = 1,
     this.heroAsset,
-    this.heroAspectRatio = 370 / 185,
   });
 
   final Widget child;
   final String question;
   final int current;
   final SDeckThemedAsset? heroAsset;
-  final double heroAspectRatio;
 
   @override
   Widget build(BuildContext context) {
@@ -1339,16 +1329,13 @@ class _PromptCustomSetupScaffold extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     _ProgressStatus(current: current, total: 5),
-                    AspectRatio(
-                      aspectRatio: heroAspectRatio,
-                      child: SDeckVisualPlaceholder(
+                    if (heroAsset != null)
+                      SDeckVisualPlaceholder(
                         asset: heroAsset,
-                        fit: BoxFit.cover,
                         borderRadius: BorderRadius.circular(
                           SDeckRadius.borderRadius16,
                         ),
                       ),
-                    ),
                     Text(
                       question,
                       textAlign: TextAlign.center,

@@ -627,6 +627,10 @@ class _InviteSheetPageState extends State<InviteSheetPage>
     showSDeckProfileBottomSheet(
       context: context,
       title: username,
+      background: const SDeckVisualPlaceholder(
+        asset: SDeckPartyAssets.viewProfileVibrantYellow,
+        borderRadius: BorderRadius.zero,
+      ),
       // In-game name + mutual friends. Username stays off the card for anonymity.
       avatarIndicatorType: SDeckAvatarIndicatorType.textOnly,
       avatarIndicatorText: 'Knows 3+',
@@ -647,6 +651,10 @@ class _InviteSheetPageState extends State<InviteSheetPage>
     showSDeckProfileBottomSheet(
       context: context,
       title: _selfUsername,
+      background: const SDeckVisualPlaceholder(
+        asset: SDeckPartyAssets.viewProfileVibrantYellow,
+        borderRadius: BorderRadius.zero,
+      ),
       avatarIndicatorType: SDeckAvatarIndicatorType.textOnly,
       avatarIndicatorText: _selfAccountUsername,
       navLink: false,
@@ -991,7 +999,6 @@ class _InviteSheetPageState extends State<InviteSheetPage>
                       asset:
                           widget.live?.cardsAsset ??
                           SDeckPartyAssets.pickSevenCards,
-                      fit: BoxFit.cover,
                       borderRadius: BorderRadius.zero,
                     ),
                     // Preserve the team's size at normal text scale; allow content

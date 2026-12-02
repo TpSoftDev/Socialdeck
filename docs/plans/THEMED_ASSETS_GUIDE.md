@@ -250,10 +250,10 @@ Every themed artwork visible in Figma (`Socialdeck - Party` → `↳ 🌟 Polish
 | **Lobby & Invite** | `SDeckPartyAssets.imReady` | `assets/Party/Im Ready LM&DM.png` | *(shared `.shared`)* | Single `LM&DM` file |
 | **Card Pick (Lobby Large)** | `SDeckPartyAssets.singleDeckLarge` | `assets/Party/Single Deck Large LM.png` | `assets/Party/Single Deck Large DM.png` | Lobby picked card banner |
 | **Card Pick (Lobby Large)** | `SDeckPartyAssets.freeToChooseLarge` | `assets/Party/Free to Choose Large LM.png` | `assets/Party/Free to Choose Large DM.png` | Lobby picked card banner |
-| **Card Pick (Lobby Large)** | `SDeckPartyAssets.randomLarge` | `assets/Party/Random Large LM.png` | `assets/Party/Random Large DM.png` | Lobby picked card banner |
+| **Card Pick (Lobby Large)** | `SDeckPartyAssets.cameraRollLarge` | `assets/Party/Camera Roll Large LM.png` | `assets/Party/Camera Roll Large DM.png` | Lobby picked card banner |
 | **Card Pick (Sheet Compact)** | `SDeckPartyAssets.singleDeck` | `assets/Party/Single Deck LM.png` | `assets/Party/Single Deck DM.png` | Pick/Change Cards sheet row |
 | **Card Pick (Sheet Compact)** | `SDeckPartyAssets.freeToChoose` | `assets/Party/Free to Choose LM.png` | `assets/Party/Free to Choose DM.png` | Pick/Change Cards sheet row |
-| **Card Pick (Sheet Compact)** | `SDeckPartyAssets.random` | `assets/Party/Random LM.png` | `assets/Party/Random DM.png` | Pick/Change Cards sheet row |
+| **Card Pick (Sheet Compact)** | `SDeckPartyAssets.cameraRoll` | `assets/Party/Camera Roll LM.png` | `assets/Party/Camera Roll DM.png` | Pick/Change Cards sheet row |
 | **Game Library** | `SDeckPartyAssets.promptdPreview` | `assets/Party/Prompt'd Preview LM.png` | `assets/Party/Prompt'd Preview DM.png` | Open Beta game card |
 | **Game Library** | `SDeckPartyAssets.gamesComingSoon` | `assets/Party/Games Coming Soon LM.png` | `assets/Party/Games Coming Soon DM.png` | Coming soon hero |
 | **Play Prompt'd Sheet** | `SDeckPartyAssets.normalFunny` | `assets/Party/Normal Funny LM.png` | `assets/Party/Normal Funny DM.png` | Normal mode option |

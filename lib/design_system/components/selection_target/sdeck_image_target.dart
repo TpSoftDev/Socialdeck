@@ -130,25 +130,19 @@ class SDeckImageTarget extends StatelessWidget {
           decoration: BoxDecoration(
             color: context.semantic.surface,
             borderRadius: outerRadius,
+            boxShadow: boxShadow,
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: outerRadius,
             border: Border.all(
               color: context.component.selectionTargetBorder,
               width: SDeckSize.size4,
+              strokeAlign: BorderSide.strokeAlignInside,
             ),
-            boxShadow: boxShadow,
           ),
           child: ClipRRect(
             borderRadius: outerRadius,
-            child: Stack(
-              // passthrough hands the card's own constraints to the content, so
-              // a fixed [height] lets the content center itself vertically. With
-              // a null height the constraints stay loose and the card still
-              // hugs its content.
-              fit: StackFit.passthrough,
-              children: <Widget>[
-                _buildBackground(),
-                _buildContent(context, textTheme),
-              ],
-            ),
+            child: _buildStack(context, textTheme),
           ),
         ),
       ),
@@ -176,24 +170,40 @@ class SDeckImageTarget extends StatelessWidget {
 
   //*************************** Helper Methods ********************************//
 
-  Widget _buildBackground() {
-    Widget child;
-    if (background != null) {
-      child = background!;
-    } else if (backgroundAssetPath != null) {
-      child = Image.asset(
+  /// A framed placeholder sets the card height. The border is painted on top
+  /// of that frame, so it does not shrink the picture.
+  Widget _buildStack(BuildContext context, TextTheme textTheme) {
+    final Widget backgroundChild = _backgroundChild();
+    final bool frameSizesCard =
+        backgroundChild is SDeckVisualPlaceholder &&
+        backgroundChild.sizesToFrame;
+    final Widget content = _buildContent(context, textTheme);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: <Widget>[
+        if (frameSizesCard)
+          IgnorePointer(child: backgroundChild)
+        else
+          Positioned.fill(child: IgnorePointer(child: backgroundChild)),
+        if (frameSizesCard) Positioned.fill(child: content) else content,
+      ],
+    );
+  }
+
+  Widget _backgroundChild() {
+    if (background != null) return background!;
+    if (backgroundAssetPath != null) {
+      return Image.asset(
         backgroundAssetPath!,
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
       );
-    } else {
-      child = const SDeckVisualPlaceholder(
-        height: double.infinity,
-        borderRadius: BorderRadius.zero,
-      );
     }
-    return Positioned.fill(child: IgnorePointer(child: child));
+    return const SDeckVisualPlaceholder(
+      height: double.infinity,
+      borderRadius: BorderRadius.zero,
+    );
   }
 
   Widget _buildContent(BuildContext context, TextTheme textTheme) {
@@ -217,7 +227,10 @@ class SDeckImageTarget extends StatelessWidget {
         centerContent ? CrossAxisAlignment.center : CrossAxisAlignment.start;
     final TextAlign? textAlign = centerContent ? TextAlign.center : null;
 
-    return switch (type) {
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: centerContent ? Alignment.center : Alignment.centerLeft,
+      child: switch (type) {
       SDeckImageTargetType.default_ => Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: crossAxisAlignment,
@@ -258,6 +271,7 @@ class SDeckImageTarget extends StatelessWidget {
           ),
         ],
       ),
-    };
+    },
+    );
   }
 }

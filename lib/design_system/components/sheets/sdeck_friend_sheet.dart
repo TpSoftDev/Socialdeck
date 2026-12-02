@@ -195,32 +195,34 @@ class _SDeckFriendSheetState extends State<SDeckFriendSheet> {
         fit: StackFit.passthrough,
         children: <Widget>[
           // Figma Invite Sheet (6059:4985): Game Code banner artwork.
+          SDeckVisualPlaceholder(
+            asset: SDeckPartyAssets.gameCode,
+            borderRadius: radius,
+          ),
           Positioned.fill(
-            child: SDeckVisualPlaceholder(
-              asset: SDeckPartyAssets.gameCode,
-              fit: BoxFit.cover,
-              borderRadius: radius,
+            child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: SDeckSpace.padding12),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Game Code:',
+                    style: Theme.of(context).textTheme.caption.copyWith(
+                      color: context.semantic.secondary,
+                    ),
+                  ),
+                  Text(
+                    widget.gameCode,
+                    style: Theme.of(
+                      context,
+                    ).textTheme.h1.copyWith(color: context.semantic.primary),
+                  ),
+                ],
+              ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: SDeckSpace.padding12),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Game Code:',
-                  style: Theme.of(context).textTheme.caption.copyWith(
-                    color: context.semantic.secondary,
-                  ),
-                ),
-                Text(
-                  widget.gameCode,
-                  style: Theme.of(
-                    context,
-                  ).textTheme.h1.copyWith(color: context.semantic.primary),
-                ),
-              ],
-            ),
           ),
         ],
       ),

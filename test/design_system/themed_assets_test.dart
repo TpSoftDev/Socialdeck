@@ -81,9 +81,10 @@ void main() {
       );
     });
 
-    test('pubspec.yaml registers all four themed asset folders', () {
+    test('pubspec.yaml registers the themed asset folders', () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
       for (final folder in const <String>[
+        '- assets/Home/',
         '- assets/Party/',
         '- assets/Promptd/',
         '- assets/Decks/',
@@ -128,6 +129,27 @@ void main() {
     });
   });
 
+  group('SDeckHomeAssets disk integrity', () {
+    test('contains the 6 Home pairs and every declared path exists on disk', () {
+      expect(SDeckHomeAssets.all.length, equals(6));
+
+      final missing = <String>[];
+      for (final asset in SDeckHomeAssets.all) {
+        for (final path in asset.paths) {
+          if (!File(path).existsSync()) {
+            missing.add(path);
+          }
+        }
+      }
+
+      expect(
+        missing,
+        isEmpty,
+        reason: 'Missing Home asset files on disk:\n${missing.join('\n')}',
+      );
+    });
+  });
+
   group('SDeckVisualPlaceholder widget', () {
     String? readRenderedAssetPath(WidgetTester tester) {
       final container = tester.widget<Container>(find.byType(Container));
@@ -168,6 +190,9 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           theme: SDeckAppTheme.dark,
+          darkTheme: SDeckAppTheme.dark,
+          themeMode: ThemeMode.dark,
+          themeAnimationStyle: AnimationStyle.noAnimation,
           home: const Scaffold(
             body: SDeckVisualPlaceholder(asset: SDeckPartyAssets.gameCode),
           ),

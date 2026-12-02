@@ -135,32 +135,6 @@ class _HomePageState extends ConsumerState<HomePage>
   bool get _tutorialOverlayActive =>
       _tutorialLifecycle != _HomeTutorialLifecycle.dismissed;
 
-  /// Hug height for a selection row (Return / Tutorial / Create / Join).
-  static const double _kApproxSelectionRowHeight = 84.0;
-
-  /// Height for **What's New?** [SDeckCarouselCard] — same vertical budget as
-  /// before the Return row existed: the Return tile only adds scroll extent and
-  /// does not shrink this carousel. Optional Tutorial row still participates so
-  /// the column does not overflow when both are visible.
-  double _whatsNewCarouselHeight(double scrollViewportHeight) {
-    if (!scrollViewportHeight.isFinite || scrollViewportHeight <= 0) {
-      return 400;
-    }
-    final double tutBlock = !_tutorialTileConsumed
-        ? _kApproxSelectionRowHeight + SDeckSpace.gap8
-        : 0;
-
-    final double reservedExcludingCarousel = SDeckSpace.gap8 +
-        SDeckSpace.gap8 +
-        _kApproxSelectionRowHeight * 2 +
-        SDeckSpace.gap8 +
-        SDeckSpace.padding16;
-
-    final double fill =
-        scrollViewportHeight - reservedExcludingCarousel - tutBlock;
-    return fill.clamp(220.0, 520.0);
-  }
-
   void _onReturnToGameTap(BuildContext context) {
     context.push(AppPaths.homeInParty);
   }
@@ -414,12 +388,7 @@ class _HomePageState extends ConsumerState<HomePage>
                     Expanded(
                       child: IgnorePointer(
                         ignoring: _tutorialOverlayActive,
-                        child: LayoutBuilder(
-                          builder:
-                              (BuildContext context, BoxConstraints inner) {
-                            final double whatsNewH =
-                                _whatsNewCarouselHeight(inner.maxHeight);
-                            return SingleChildScrollView(
+                        child: SingleChildScrollView(
                               physics: _tutorialOverlayActive
                                   ? const NeverScrollableScrollPhysics()
                                   : const AlwaysScrollableScrollPhysics(),
@@ -447,8 +416,10 @@ class _HomePageState extends ConsumerState<HomePage>
                                       title: 'Tutorial',
                                       description:
                                           'Learn how to play Socialdeck.',
-                                      backgroundAssetPath:
-                                          SDeckIcon.checkeredBackground,
+                                      background: const SDeckVisualPlaceholder(
+                                        asset: SDeckHomeAssets.homeTutorial,
+                                        borderRadius: BorderRadius.zero,
+                                      ),
                                       boxShadow: SDeckBoxShadows.boxShadow(
                                         context.semantic.shadow,
                                       ),
@@ -459,22 +430,19 @@ class _HomePageState extends ConsumerState<HomePage>
                                   const PartyHomeControls(
                                     part: PartyHomeControlsPart.partyCard,
                                   ),
-                                  SizedBox(
-                                    height: whatsNewH,
-                                    child: SDeckCarouselCard(
+                                  SDeckCarouselCard(
                                       title: "What's New?",
                                       description:
                                           "Here's an update on what's going on...",
                                       totalSegments: 3,
                                       currentIndex: 0,
-                                      height: whatsNewH,
                                       background: const SDeckVisualPlaceholder(
+                                        asset: SDeckHomeAssets.whatsNew,
                                         borderRadius: BorderRadius.zero,
                                       ),
                                       onPrevious: () {},
                                       onNext: () {},
                                     ),
-                                  ),
                                   const SizedBox(height: SDeckSpace.gap8),
                                   const PartyHomeControls(
                                     part: PartyHomeControlsPart.actions,
@@ -482,9 +450,7 @@ class _HomePageState extends ConsumerState<HomePage>
                                   const SizedBox(height: SDeckSpace.padding16),
                                 ],
                               ),
-                            );
-                          },
-                        ),
+                            ),
                       ),
                     ),
                   ],
@@ -543,8 +509,10 @@ class _HomePageState extends ConsumerState<HomePage>
                           title: 'Tutorial',
                           description:
                               'Learn how to play Socialdeck.',
-                          backgroundAssetPath:
-                              SDeckIcon.checkeredBackground,
+                          background: const SDeckVisualPlaceholder(
+                            asset: SDeckHomeAssets.homeTutorial,
+                            borderRadius: BorderRadius.zero,
+                          ),
                           boxShadow: SDeckBoxShadows.boxShadow(
                             context.semantic.shadow,
                           ),

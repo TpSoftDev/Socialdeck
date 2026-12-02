@@ -34,11 +34,16 @@ class SDeckVisualPlaceholder extends StatelessWidget {
   /// When set, resolves the Light or Dark asset from `Theme.of(context).brightness`.
   final SDeckThemedAsset? asset;
 
-  /// How the rendered image is inscribed into the container.
+  /// Used only when [asset] has no Figma frame. A framed asset fills its own
+  /// frame with [BoxFit.cover] and the token's alignment.
   final BoxFit fit;
 
-  /// How the rendered image is aligned within the container.
+  /// Used only when [asset] has no Figma frame.
   final AlignmentGeometry alignment;
+
+  /// True when [asset] carries a Figma frame. Parents let this widget set the
+  /// height instead of forcing their own.
+  bool get sizesToFrame => asset?.hasFrame ?? false;
 
   /// Height of one row when the content width is split into [columnCount] equal
   /// columns (e.g. Figma 1×4 strip: [columnCount] = 4).
@@ -54,25 +59,29 @@ class SDeckVisualPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool usingFallback = asset == null;
+    final bool framed = sizesToFrame;
     final String assetPath =
         asset?.resolveFor(context) ?? SDeckIcon.checkeredBackground;
 
-    return Container(
-      width: width ?? double.infinity,
-      height: height ?? double.infinity,
+    final Widget image = Container(
+      width: framed ? null : (width ?? double.infinity),
+      height: framed ? null : (height ?? double.infinity),
       decoration: BoxDecoration(
         borderRadius:
             borderRadius ?? BorderRadius.circular(SDeckRadius.borderRadius16),
         color: context.semantic.surfaceVariant,
         image: DecorationImage(
           image: AssetImage(assetPath),
-          fit: fit,
-          alignment: alignment,
+          fit: framed ? BoxFit.cover : fit,
+          alignment: framed ? asset!.alignment : alignment,
           // Themed art stays a single image. The checker is a seamless tile,
           // so other frame ratios (2:1, 3:1, 1:1) fill instead of letterboxing.
           repeat: usingFallback ? ImageRepeat.repeat : ImageRepeat.noRepeat,
         ),
       ),
     );
+
+    if (!framed) return image;
+    return AspectRatio(aspectRatio: asset!.aspectRatio, child: image);
   }
 }

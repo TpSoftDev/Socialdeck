@@ -72,7 +72,8 @@ class HomeInPartyPage extends StatelessWidget {
                   SDeckSpace.padding16,
                   SDeckSpace.padding16,
                 ),
-                child: Column(
+                child: SingleChildScrollView(
+                  child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     const SDeckSelectionTargetCard(
@@ -84,32 +85,27 @@ class HomeInPartyPage extends StatelessWidget {
                       onTap: null,
                     ),
                     const SizedBox(height: SDeckSpace.gap8),
-                    Expanded(
-                      child: LayoutBuilder(
-                        builder:
-                            (BuildContext context, BoxConstraints constraints) {
-                          return SDeckCarouselCard(
-                            title: "What's New?",
-                            description:
-                                "Here's an update on what's going on...",
-                            totalSegments: 3,
-                            currentIndex: 0,
-                            height: constraints.maxHeight,
-                            background: const SDeckVisualPlaceholder(
-                              borderRadius: BorderRadius.zero,
-                            ),
-                            onPrevious: () {},
-                            onNext: () {},
-                          );
-                        },
+                    SDeckCarouselCard(
+                      title: "What's New?",
+                      description:
+                          "Here's an update on what's going on...",
+                      totalSegments: 3,
+                      currentIndex: 0,
+                      background: const SDeckVisualPlaceholder(
+                        asset: SDeckHomeAssets.whatsNew,
+                        borderRadius: BorderRadius.zero,
                       ),
+                      onPrevious: () {},
+                      onNext: () {},
                     ),
                     const SizedBox(height: SDeckSpace.gap8),
                     SDeckSelectionTargetCard(
                       title: 'Create Party',
                       description: 'Start a new game',
-                      backgroundAssetPath:
-                          SDeckIcon.checkeredBackground,
+                      background: const SDeckVisualPlaceholder(
+                        asset: SDeckHomeAssets.createParty,
+                        borderRadius: BorderRadius.zero,
+                      ),
                           onTap: () => HomePartyFlowDialogs.showLeavePartyThen(
                             context,
                             onLeaveParty: () =>
@@ -134,8 +130,10 @@ class HomeInPartyPage extends StatelessWidget {
                     SDeckSelectionTargetCard(
                       title: 'Join a Party',
                       description: 'Insert a game code',
-                      backgroundAssetPath:
-                          SDeckIcon.checkeredBackground,
+                      background: const SDeckVisualPlaceholder(
+                        asset: SDeckHomeAssets.joinParty,
+                        borderRadius: BorderRadius.zero,
+                      ),
                       onTap: () => HomePartyFlowDialogs.showLeavePartyThen(
                             context,
                             onLeaveParty: () =>
@@ -147,6 +145,7 @@ class HomeInPartyPage extends StatelessWidget {
                           ),
                     ),
                   ],
+                  ),
                 ),
               ),
             ),

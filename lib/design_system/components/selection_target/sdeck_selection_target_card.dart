@@ -17,6 +17,7 @@
 import 'package:flutter/material.dart';
 import '../../themes/text_theme.dart';
 import '../../tokens/index.dart';
+import '../placeholders/sdeck_visual_placeholder.dart';
 
 //============================ SDeckSelectionTargetCard ======================//
 /// A framed horizontal card with a title, description and optional background
@@ -86,20 +87,19 @@ class SDeckSelectionTargetCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: context.semantic.surface,
             borderRadius: outerRadius,
+            boxShadow: boxShadow,
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: outerRadius,
             border: Border.all(
               color: context.component.selectionTargetBorder,
               width: SDeckSize.size4,
+              strokeAlign: BorderSide.strokeAlignInside,
             ),
-            boxShadow: boxShadow,
           ),
           child: ClipRRect(
             borderRadius: outerRadius,
-            child: Stack(
-              children: <Widget>[
-                _buildBackground(),
-                _buildContent(context, textTheme),
-              ],
-            ),
+            child: _buildStack(context, textTheme),
           ),
         ),
       ),
@@ -131,21 +131,37 @@ class SDeckSelectionTargetCard extends StatelessWidget {
   /// Paints the card background. Prefers an explicit [background] widget;
   /// falls back to [backgroundAssetPath]; otherwise renders nothing so the
   /// card surface shows through.
-  Widget _buildBackground() {
-    Widget child;
-    if (background != null) {
-      child = background!;
-    } else if (backgroundAssetPath != null) {
-      child = Image.asset(
+  /// A framed placeholder sets the card height. The border is painted on top
+  /// of that frame, so it does not shrink the picture.
+  Widget _buildStack(BuildContext context, TextTheme textTheme) {
+    final Widget backgroundChild = _backgroundChild();
+    final bool frameSizesCard =
+        backgroundChild is SDeckVisualPlaceholder &&
+        backgroundChild.sizesToFrame;
+    final Widget content = _buildContent(context, textTheme);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: <Widget>[
+        if (frameSizesCard)
+          IgnorePointer(child: backgroundChild)
+        else
+          Positioned.fill(child: IgnorePointer(child: backgroundChild)),
+        if (frameSizesCard) Positioned.fill(child: content) else content,
+      ],
+    );
+  }
+
+  Widget _backgroundChild() {
+    if (background != null) return background!;
+    if (backgroundAssetPath != null) {
+      return Image.asset(
         backgroundAssetPath!,
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
       );
-    } else {
-      child = const SizedBox.expand();
     }
-    return Positioned.fill(child: IgnorePointer(child: child));
+    return const SizedBox.expand();
   }
 
   //----------------------------- Content ---------------------------------//
@@ -157,7 +173,10 @@ class SDeckSelectionTargetCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: <Widget>[
           Expanded(
-            child: Column(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
@@ -175,6 +194,7 @@ class SDeckSelectionTargetCard extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
             ),
           ),
         ],

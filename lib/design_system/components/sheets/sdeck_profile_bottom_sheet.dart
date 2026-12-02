@@ -68,6 +68,9 @@ class SDeckProfileBottomSheet extends StatelessWidget {
   // Rendered as a vertical stack with gap8 between each widget.
   final List<Widget>? buttons;
 
+  /// Banner behind the name card. When null, the card keeps the checker.
+  final Widget? background;
+
   //------------------------------- Constructor -------------------------------//
   const SDeckProfileBottomSheet({
     super.key,
@@ -80,6 +83,7 @@ class SDeckProfileBottomSheet extends StatelessWidget {
     this.avatarIndicatorText = 'Text',
     this.avatarIndicatorAvatar,
     this.buttons,
+    this.background,
   });
 
   //*************************** Build Method **********************************//
@@ -142,6 +146,7 @@ class SDeckProfileBottomSheet extends StatelessWidget {
             SDeckImageTarget(
               type: SDeckImageTargetType.profile,
               title: title,
+              background: background,
               navLink: navLink,
               navLinkTitle: navLinkTitle,
               onNavLinkTap: onNavLinkTap,
@@ -189,6 +194,7 @@ Future<void> showSDeckProfileBottomSheet({
   String avatarIndicatorText = 'Text',
   Widget? avatarIndicatorAvatar,
   List<Widget>? buttons,
+  Widget? background,
 }) {
   return showModalBottomSheet(
     context: context,
@@ -206,6 +212,7 @@ Future<void> showSDeckProfileBottomSheet({
           avatarIndicatorText: avatarIndicatorText,
           avatarIndicatorAvatar: avatarIndicatorAvatar,
           buttons: buttons,
+          background: background,
         ),
   );
 }

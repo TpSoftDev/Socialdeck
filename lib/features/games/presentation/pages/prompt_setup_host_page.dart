@@ -162,8 +162,6 @@ class _PromptPlayOption extends StatelessWidget {
       description: description,
       background: SDeckVisualPlaceholder(
         asset: asset,
-        fit: BoxFit.cover,
-        alignment: Alignment.centerRight,
         borderRadius: BorderRadius.zero,
       ),
       onTap: onTap,
@@ -180,12 +178,9 @@ class _ComingSoonCta extends StatelessWidget {
     return Column(
       spacing: SDeckSpace.gap12,
       children: [
-        AspectRatio(
-          aspectRatio: 370 / 185,
-          child: SDeckVisualPlaceholder(
-            asset: SDeckPartyAssets.gamesComingSoon,
-            borderRadius: BorderRadius.circular(SDeckRadius.borderRadius16),
-          ),
+        SDeckVisualPlaceholder(
+          asset: SDeckPartyAssets.gamesComingSoon,
+          borderRadius: BorderRadius.circular(SDeckRadius.borderRadius16),
         ),
         Text(
           'More games coming soon!',
@@ -226,58 +221,60 @@ class _PromptGameTarget extends StatelessWidget {
           decoration: BoxDecoration(
             color: context.semantic.surface,
             borderRadius: outerRadius,
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: outerRadius,
             border: Border.all(
               color: context.component.selectionTargetBorder,
               width: SDeckSize.size4,
+              strokeAlign: BorderSide.strokeAlignInside,
             ),
           ),
           child: ClipRRect(
             borderRadius: outerRadius,
             child: Stack(
+              fit: StackFit.passthrough,
               children: [
-                const Positioned.fill(
-                  child: IgnorePointer(
-                    child: SDeckVisualPlaceholder(
-                      asset: SDeckPartyAssets.promptdPreview,
-                      fit: BoxFit.cover,
-                      alignment: Alignment.centerRight,
-                      borderRadius: BorderRadius.zero,
-                    ),
-                  ),
+                const SDeckVisualPlaceholder(
+                  asset: SDeckPartyAssets.promptdPreview,
+                  borderRadius: BorderRadius.zero,
                 ),
-                Padding(
-                  padding: const EdgeInsets.all(SDeckSpace.padding12),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Image.asset(
-                          SDeckIcon.promptdSticker,
-                          width: 133.953,
-                          height: SDeckSize.size48,
-                          fit: BoxFit.contain,
-                        ),
-                        const SizedBox(height: SDeckSpace.gap4),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _GameInfoStat(
-                              iconPath: SDeckIcon.player,
-                              label: '2-8',
-                              color: infoColor,
-                            ),
-                            const SizedBox(width: SDeckSpace.gap8),
-                            _GameInfoStat(
-                              iconPath: SDeckIcon.clock,
-                              label: '10-15 mins',
-                              color: infoColor,
-                            ),
-                          ],
-                        ),
-                      ],
+                Positioned.fill(
+                  child: Padding(
+                    padding: const EdgeInsets.all(SDeckSpace.padding12),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Image.asset(
+                            SDeckIcon.promptdSticker,
+                            width: 133.953,
+                            height: SDeckSize.size48,
+                            fit: BoxFit.contain,
+                          ),
+                          const SizedBox(height: SDeckSpace.gap4),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _GameInfoStat(
+                                iconPath: SDeckIcon.player,
+                                label: '2-8',
+                                color: infoColor,
+                              ),
+                              const SizedBox(width: SDeckSpace.gap8),
+                              _GameInfoStat(
+                                iconPath: SDeckIcon.clock,
+                                label: '10-15 mins',
+                                color: infoColor,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
