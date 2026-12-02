@@ -8,8 +8,8 @@
 // sees leave. Tapping your own seat opens a Change Name profile sheet.
 // Either can open the invite sheet from the free seat.
 //
-// Assembled from existing design system components. Player avatars and the
-// cards target use SDeckVisualPlaceholder until the Rive PlayerCard lands.
+// Assembled from existing design system components. Player seats show the
+// waving playerCard (SDeckWaveRightPose) until the Rive PlayerCard lands.
 /*--------------------------------------------------------------------------*/
 
 import 'dart:async';
@@ -1294,7 +1294,7 @@ class _InviteSheetPageState extends State<InviteSheetPage>
 }
 
 //=============================== _PlayerSlot =================================//
-/// Figma playerBlockTarget, Player state: circular avatar + in-game name.
+/// Figma playerBlockTarget, Player state: waving playerCard + in-game name.
 class _PlayerSlot extends StatelessWidget {
   const _PlayerSlot({required this.username, this.onTap, this.ready = false});
 
@@ -1317,16 +1317,14 @@ class _PlayerSlot extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Figma profileCardPlaceholder (6535:9773): the waving
+              // playerCard fills the square slot. The card face stays blank
+              // until party members carry a profile photo.
               // Figma Ready - All (6071:21617 / 6087:8305): ready state is
               // communicated via Rive PlayerCard brightness once Rive lands.
-              // TODO(party): swap for the Rive PlayerCard once rive is a dependency.
-              AspectRatio(
+              const AspectRatio(
                 aspectRatio: 1,
-                child: SDeckVisualPlaceholder(
-                  borderRadius: BorderRadius.circular(
-                    SDeckRadius.borderRadius999,
-                  ),
-                ),
+                child: FittedBox(child: SDeckWaveRightPose()),
               ),
               const SizedBox(height: SDeckSpace.gap4),
               Text(

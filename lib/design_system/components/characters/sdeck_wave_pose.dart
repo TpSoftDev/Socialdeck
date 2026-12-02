@@ -13,7 +13,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../../tokens/colors/index.dart';
+import 'sdeck_character_card.dart';
 
 //------------------------------- Assets -----------------------------------//
 class _WavePoseAssets {
@@ -55,7 +55,7 @@ class SDeckWavePose extends StatelessWidget {
             top: 0,
             width: 53.538,
             height: 72,
-            child: _WavePosePlayerCard(image: image),
+            child: SDeckCharacterCard(image: image),
           ),
         ],
       ),
@@ -79,42 +79,6 @@ class SDeckWavePose extends StatelessWidget {
         width: width,
         height: height,
         fit: BoxFit.fill,
-      ),
-    );
-  }
-}
-
-//------------------------------- Player card ------------------------------//
-class _WavePosePlayerCard extends StatelessWidget {
-  final Widget? image;
-
-  const _WavePosePlayerCard({required this.image});
-
-  // Figma "playingCard (Rive)": 53.538 x 72, padding 3.692,
-  // outer radius 7.385, inner radius 3.692.
-  static const double _padding = 3.692;
-  static const double _outerRadius = 7.385;
-  static const double _innerRadius = 3.692;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: context.component.playingCardTrim,
-        borderRadius: BorderRadius.circular(_outerRadius),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(_padding),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(_innerRadius),
-          child:
-              image ??
-              ColoredBox(
-                color: SDeckBrandColors.warmOffWhite(
-                  Theme.of(context).brightness,
-                ),
-              ),
-        ),
       ),
     );
   }

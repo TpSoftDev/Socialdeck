@@ -1,5 +1,5 @@
 /*----------------------- character_system_page.dart ------------------------*/
-// Dev gallery for character poses. Wave Pose is the first one.
+// Dev gallery for character poses.
 /*--------------------------------------------------------------------------*/
 
 import 'package:flutter/material.dart';
@@ -38,6 +38,17 @@ class CharacterSystemPage extends StatelessWidget {
                     const _PosePlate(child: SDeckWavePose()),
                     const SizedBox(height: 32),
                     const _SignedInWavePose(),
+                    const SizedBox(height: 32),
+                    Text(
+                      'playerCard · Wave Right',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 16),
+                    const _PosePlate(
+                      width: SDeckWaveRightPose.size,
+                      height: SDeckWaveRightPose.size,
+                      child: SDeckWaveRightPose(),
+                    ),
                   ],
                 ),
               ),
@@ -124,8 +135,14 @@ class _ProfileFace extends StatelessWidget {
 //------------------------------- Preview plate ----------------------------//
 class _PosePlate extends StatelessWidget {
   final Widget child;
+  final double width;
+  final double height;
 
-  const _PosePlate({required this.child});
+  const _PosePlate({
+    required this.child,
+    this.width = SDeckWavePose.width,
+    this.height = SDeckWavePose.height,
+  });
 
   // Figma's frame is about 100px. Three times that is large enough to judge.
   static const double _scale = 3;
@@ -138,8 +155,8 @@ class _PosePlate extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         child: Center(
           child: SizedBox(
-            width: SDeckWavePose.width * _scale,
-            height: SDeckWavePose.height * _scale,
+            width: width * _scale,
+            height: height * _scale,
             child: FittedBox(child: child),
           ),
         ),

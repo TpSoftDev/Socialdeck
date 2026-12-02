@@ -72,6 +72,9 @@ flutter:
     - assets/splash_screen/
     # Character poses
     - assets/characters/wave_pose/
+    - assets/characters/disband_pose/
+    - assets/characters/leave_pose/
+    - assets/characters/wave_right_pose/
     # Photos
     - assets/Photos/
     # Themed LM/DM Feature Assets
