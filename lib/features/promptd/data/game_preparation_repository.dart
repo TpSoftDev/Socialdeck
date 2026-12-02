@@ -41,7 +41,9 @@ class GamePreparationRepository {
         .timeout(
           Duration(
             seconds:
-                function == 'ensurePromptdPreparation'
+                function == 'managePromptdSharedMedia'
+                    ? 90
+                    : function == 'ensurePromptdPreparation'
                     ? 540
                     : function == 'getPromptdServerTime'
                     ? 5

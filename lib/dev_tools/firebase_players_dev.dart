@@ -8,6 +8,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
 import 'package:socialdeck/features/party/data/firebase_party_repository.dart';
 import 'game_start_preview_page.dart';
+import 'test_player_pool.dart';
 
 class DevPlayer {
   const DevPlayer(this.email, this.password, this.uid, this.name);
@@ -60,6 +61,60 @@ class FirebasePlayerTestSession extends ChangeNotifier {
   String? error;
   String status = '';
   final destinations = DevPlayerDestinations();
+  final _pool = TestPlayerPoolClient();
+  bool get usesPool =>
+      const String.fromEnvironment('SOCIALDECK_TEST_ACCOUNTS').isEmpty;
+
+  Future<void> _prepareAccounts(int size, {required bool reserve}) async {
+    _load();
+    if (!usesPool) return;
+    final players = await _pool.load(size, reserve: reserve);
+    accounts = players.map((p) => DevPlayer('', '', p.uid, p.name)).toList();
+    _pool.keepAlive(
+      busy: () => busy,
+      onError: () {
+        error =
+            'Could not renew test players. Check your connection or sign in again.';
+        notifyListeners();
+      },
+    );
+  }
+
+  Future<void> _authenticate(FirebaseAuth auth, DevPlayer account) async {
+    if (usesPool) {
+      await _pool.signIn(auth, account.uid);
+    } else {
+      await auth.signInWithEmailAndPassword(
+        email: account.email,
+        password: account.password,
+      );
+    }
+  }
+
+  Future<void> finishTesting(GoRouter router) async {
+    if (busy || SessionSaveGuard.instance.saving) return;
+    busy = true;
+    status = 'Releasing test players';
+    notifyListeners();
+    try {
+      if (usesPool) await _pool.release();
+      resetDevPlayerRoute(router);
+      await FirebaseAuth.instance.signOut();
+      accounts = [];
+      destinations.reset();
+      enabled = false;
+      error = null;
+    } catch (e) {
+      error =
+          e is StateError
+              ? e.message.toString()
+              : 'Could not release players. Please retry.';
+    } finally {
+      busy = false;
+      status = '';
+      notifyListeners();
+    }
+  }
 
   void _load() {
     if (!kDebugMode || Firebase.app().options.projectId != 'socialdeck-dev') {
@@ -68,25 +123,31 @@ class FirebasePlayerTestSession extends ChangeNotifier {
       );
     }
     const encoded = String.fromEnvironment('SOCIALDECK_TEST_ACCOUNTS');
-    if (encoded.isEmpty)
-      throw StateError('Run node tool/setup-test-players.mjs and rebuild with its Flutter command.');
+    if (encoded.isEmpty) return;
     if (accounts.isEmpty)
       accounts = parseDevPlayers(utf8.decode(base64Decode(encoded)));
   }
 
-  void resumeSwitcher(int size) {
+  Future<void> resumeSwitcher(int size) async {
     if (busy || SessionSaveGuard.instance.saving) return;
     try {
-      _load();
-      count = size.clamp(4, 8);
+      busy = true;
+      notifyListeners();
+      await _prepareAccounts(size, reserve: false);
+      count = usesPool ? accounts.length : size.clamp(4, 8);
       final index = accounts.indexWhere(
         (a) => a.uid == FirebaseAuth.instance.currentUser?.uid,
       );
       selected = index >= 0 && index < count ? index : 0;
       enabled = true;
       error = null;
-    } catch (_) {
-      error = 'Run node tool/setup-test-players.mjs, then rebuild with the printed Flutter command.';
+    } catch (e) {
+      error =
+          e is StateError
+              ? e.message.toString()
+              : 'Could not resume test players.';
+    } finally {
+      busy = false;
     }
     notifyListeners();
   }
@@ -94,10 +155,12 @@ class FirebasePlayerTestSession extends ChangeNotifier {
   Future<void> startFresh(int size, GoRouter router) async {
     if (busy || SessionSaveGuard.instance.saving) return;
     try {
-      _load();
       if (size < 4 || size > 8) throw StateError('Choose 4 to 8 players.');
-      enabled = true;
       busy = true;
+      status = 'Reserving test players';
+      notifyListeners();
+      await _prepareAccounts(size, reserve: true);
+      enabled = true;
       error = null;
       count = size;
       status = 'Leaving previous parties';
@@ -116,10 +179,7 @@ class FirebasePlayerTestSession extends ChangeNotifier {
                 )
                 : matches.first;
         final auth = FirebaseAuth.instanceFor(app: app);
-        await auth.signInWithEmailAndPassword(
-          email: account.email,
-          password: account.password,
-        );
+        await _authenticate(auth, account);
         if (auth.currentUser?.uid != account.uid)
           throw StateError('Test identity mismatch.');
         final db = FirebaseFirestore.instanceFor(app: app);
@@ -171,7 +231,8 @@ class FirebasePlayerTestSession extends ChangeNotifier {
   }
 
   Future<void> switchPlayer(int index, GoRouter router) async {
-    if (SessionSaveGuard.instance.saving || busy || index < 0 || index >= count) return;
+    if (SessionSaveGuard.instance.saving || busy || index < 0 || index >= count)
+      return;
     if (accounts.isNotEmpty &&
         FirebaseAuth.instance.currentUser?.uid == accounts[index].uid)
       return;
@@ -216,10 +277,7 @@ class FirebasePlayerTestSession extends ChangeNotifier {
     resetDevPlayerRoute(router);
     await WidgetsBinding.instance.endOfFrame;
     try {
-      await auth.signInWithEmailAndPassword(
-        email: account.email,
-        password: account.password,
-      );
+      await _authenticate(auth, account);
       if (auth.currentUser?.uid != account.uid)
         throw StateError('Test identity mismatch.');
       selected = index;
@@ -294,12 +352,17 @@ class FirebasePlayerSwitcher extends StatelessWidget {
                               label: Text(i == 0 ? 'Host' : '${i + 1}'),
                               selected: session.selected == i,
                               onSelected:
-                                  (session.busy || SessionSaveGuard.instance.saving)
+                                  (session.busy ||
+                                          SessionSaveGuard.instance.saving)
                                       ? null
                                       : (_) => session.switchPlayer(i, router),
                             ),
                           IconButton(
-                            onPressed: (session.busy || SessionSaveGuard.instance.saving) ? null : session.hide,
+                            onPressed:
+                                (session.busy ||
+                                        SessionSaveGuard.instance.saving)
+                                    ? null
+                                    : session.hide,
                             icon: const Icon(
                               Icons.close,
                               semanticLabel: 'Hide switcher',
@@ -309,7 +372,9 @@ class FirebasePlayerSwitcher extends StatelessWidget {
                       ),
                       if (session.busy) Text(session.status),
                       if (SessionSaveGuard.instance.saving)
-                        const Text('Saving cards - please wait before switching players.'),
+                        const Text(
+                          'Saving cards - please wait before switching players.',
+                        ),
                       if (session.error != null)
                         Text(
                           session.error!,
@@ -387,6 +452,18 @@ class _FirebasePlayersDevPageState extends State<FirebasePlayersDevPage> {
                   session.busy ? null : () => session.resumeSwitcher(_count),
               child: const Text('Resume switcher — keep current parties'),
             ),
+            TextButton(
+              onPressed:
+                  session.busy
+                      ? null
+                      : () => session.finishTesting(GoRouter.of(context)),
+              child: const Text(
+                'Finish testing — release players and sign out',
+              ),
+            ),
+            const Text(
+              'Shared pool: 20 players, assigned in rotation. Players already in use are skipped. Finish testing releases them; abandoned sessions expire after 30 minutes. Decks stay with the shared accounts.',
+            ),
             const Text(
               'Create a party yourself as Host. Switch players at the top, then join using the party code. Switching returns each player to their saved screen and preserves their party. Only Start fresh resets everyone to Home. Pick cards and Ready normally.',
             ),
@@ -413,6 +490,8 @@ class _FirebasePlayersDevPageState extends State<FirebasePlayersDevPage> {
 
 // Imperative gameplay pages are above GoRouter's saved party destination.
 void resetDevPlayerRoute(GoRouter router) {
- router.routerDelegate.navigatorKey.currentState?.popUntil((route)=>route.isFirst);
- router.go('/home');
+  router.routerDelegate.navigatorKey.currentState?.popUntil(
+    (route) => route.isFirst,
+  );
+  router.go('/home');
 }

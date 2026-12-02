@@ -3,7 +3,12 @@ import { FastGameplayPromptProvider } from './fast-gameplay-provider.mjs';
 import { deliverGameplay, publishCurrentPrompts } from './gameplay-delivery.mjs';
 import { initializeApp, getApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { onCall, HttpsError } from 'firebase-functions/v2/https';
+import { onCall as firebaseOnCall, HttpsError } from 'firebase-functions/v2/https';
+import { getAuth } from 'firebase-admin/auth';
+import { TestPlayerPool, POOL_PREFIX } from './test-player-pool.mjs';
+import { SharedTestPlayerPool, SHARED_PREFIX } from './shared-test-player-pool.mjs';
+import { SharedTestMedia } from './shared-test-media.mjs';
+import { getStorage } from 'firebase-admin/storage';
 import { defineSecret, defineString } from 'firebase-functions/params';
 import { PromptService } from './service.mjs';
 import { providerSettings } from './provider.mjs';
@@ -15,6 +20,22 @@ import { validate } from './validation.mjs';
 import config from '../shared/config.json' with { type: 'json' };
 
 initializeApp();
+const testPool = new TestPlayerPool(getFirestore(), getAuth());
+const sharedTestPool = new SharedTestPlayerPool(getFirestore());
+// Normal identities take the unchanged handler. Only newly reserved pool UIDs
+// require an active lease, including when their Firebase token is still valid.
+function onCall(config, handler) {
+  return firebaseOnCall(config, async request => {
+    if (request.auth?.uid?.startsWith(POOL_PREFIX)) {
+      await safe(() => testPool.assertIdentity(request.auth));
+    }
+    if (request.auth?.uid?.startsWith(SHARED_PREFIX)) {
+      await safe(() => sharedTestPool.assertIdentity(request.auth));
+    }
+    return handler(request);
+  });
+}
+
 // Non-secret env selection is resolved at startup/deployment so only the chosen key is bound.
 const selected = providerSettings(process.env.PROMPT_PROVIDER || 'gemini');
 // IA: Cloud deployment uses a Prompt'd-only secret, leaving teammates' keys alone.
@@ -178,3 +199,20 @@ export const finishPromptdGame = onCall(options, request => {
   return new GameStartService(gameplayFirestore()).finish(uidOf(request),data.gameId,data.mode);
  });
 });
+
+export const managePromptdTestPlayers = onCall({...options, invoker: 'public'}, request => safe(() => {
+  if (!emulator && process.env.GCLOUD_PROJECT !== 'socialdeck-dev') {
+    throw new HttpsError('permission-denied', 'Shared testing is limited to socialdeck-dev.');
+  }
+  return testPool.manage(request.auth, request.data);
+}));
+
+export const managePromptdSharedPlayers = onCall({...options, invoker: 'public'}, request => safe(() => {
+  if (!emulator && process.env.GCLOUD_PROJECT !== 'socialdeck-dev') throw new HttpsError('permission-denied','Shared testing is limited to socialdeck-dev.');
+  return sharedTestPool.manage(request.auth,request.data);
+}));
+
+export const managePromptdSharedMedia = onCall({...options,invoker:'public'},request=>safe(()=>{
+  if(!emulator&&process.env.GCLOUD_PROJECT!=='socialdeck-dev')throw new HttpsError('permission-denied','Development project only.');
+  return new SharedTestMedia(sharedTestPool,getStorage().bucket('socialdeck-dev.firebasestorage.app')).manage(request.auth,request.data);
+}));

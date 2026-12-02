@@ -6,10 +6,10 @@ service cloud.firestore {
     // can change, and only while picking before pickEndsAt. Clients
     // cannot create the game or the matches.
     match /promptdGames/{gameId} {
-      allow read: if request.auth != null
+      allow read: if signedIn()
         && request.auth.uid in resource.data.playerIds;
       allow create, delete: if false;
-      allow update: if request.auth != null
+      allow update: if signedIn()
         && request.auth.uid in resource.data.playerIds
         && resource.data.phase == 'tutorial'
         && request.resource.data.diff(resource.data)
@@ -20,12 +20,12 @@ service cloud.firestore {
         && request.resource.data.tutorialSkipVotes[request.auth.uid] == true;
 
       match /matches/{matchId} {
-        allow read: if request.auth != null
+        allow read: if signedIn()
           && request.auth.uid in get(
             /databases/$(database)/documents/promptdGames/$(gameId)
           ).data.playerIds;
         allow create, delete: if false;
-        allow update: if request.auth != null
+        allow update: if signedIn()
           && request.auth.uid in resource.data.players
           && get(
             /databases/$(database)/documents/promptdGames/$(gameId)
@@ -40,12 +40,12 @@ service cloud.firestore {
       }
 
       match /roundResults/{roundId} {
-        allow read: if request.auth != null &&
+        allow read: if signedIn() &&
           request.auth.uid in get(/databases/$(database)/documents/promptdGames/$(gameId)).data.playerIds;
         allow write: if false;
       }
       match /finalizedVotes/{roundId} {
-        allow read: if request.auth != null
+        allow read: if signedIn()
           && request.auth.uid in get(
             /databases/$(database)/documents/promptdGames/$(gameId)
           ).data.playerIds;
@@ -55,7 +55,7 @@ service cloud.firestore {
 
     // Users can read/write only their own user document.
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if signedIn() && request.auth.uid == userId;
     }
 
     // Allow reading limited public profile fields (for future social features).
@@ -67,11 +67,25 @@ service cloud.firestore {
 
     // Temporary dev-only deck collection used by test pages.
     match /test_decks/{deckId} {
-      allow read, write: if request.auth != null;
+      allow read, write: if signedIn();
     }
     // Party additions; existing team rules above are unchanged.
 
-    function signedIn() { return request.auth != null; }
+    function signedIn() {
+      return request.auth != null && (!request.auth.uid.matches('^promptd-pool-.*')
+        || validPoolLease()) && (!request.auth.uid.matches('^promptd-shared-.*') || validSharedLease());
+    }
+    function validSharedLease() {
+      let slot = get(/databases/$(database)/documents/promptdSharedPool/state).data.slots[request.auth.uid];
+      return slot.ownerUid != null && slot.expiresAtMs > request.time.toMillis()
+        && request.auth.token.auth_time * 1000 >= slot.notBeforeMs;
+    }
+    function validPoolLease() {
+      let slot = get(/databases/$(database)/documents/promptdTestPool/state).data.slots[request.auth.uid];
+      return slot.leaseId != null
+        && request.auth.token.promptdPoolLease == slot.leaseId
+        && slot.expiresAtMs > request.time.toMillis();
+    }
     function me() { return request.auth.uid; }
     function partyPath(id) { return /databases/$(database)/documents/parties/$(id); }
     function sessionPath(uid) { return /databases/$(database)/documents/partySessions/$(uid); }
@@ -397,7 +411,7 @@ service cloud.firestore {
     // Friends are provisioned by trusted Social/admin flows. Clients only read
     // their own accepted-friend records; unrelated users cannot list them.
     match /friends/{ownerId}/members/{friendId} {
-      allow read: if request.auth != null && request.auth.uid == ownerId;
+      allow read: if signedIn() && request.auth.uid == ownerId;
       allow write: if false;
     }
 

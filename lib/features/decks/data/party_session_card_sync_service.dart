@@ -15,6 +15,7 @@
 //-------------------------------- Imports --------------------------------//
 import 'dart:io';
 import 'dart:typed_data';
+import 'package:socialdeck/dev_tools/shared_test_media.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
@@ -99,14 +100,18 @@ class PartySessionCardSyncService {
         final cardRef = cardsCollection.doc();
         final cardId = cardRef.id;
         final bytes = await _compressLocalPhoto(draft.localPath);
-        final objectPath =
-            'partySessionsMedia/$partyId/$uid/$cardId.jpg';
-        final storageRef = _storage.ref(objectPath);
-        await storageRef.putData(
-          bytes,
-          SettableMetadata(contentType: 'image/jpeg'),
-        );
-        final imageUrl = await storageRef.getDownloadURL();
+        final objectPath = 'partySessionsMedia/$partyId/$uid/$cardId.jpg';
+        final String imageUrl;
+        if (SharedTestMedia.applies(uid)) {
+          imageUrl = await SharedTestMedia.upload(objectPath, bytes);
+        } else {
+          final storageRef = _storage.ref(objectPath);
+          await storageRef.putData(
+            bytes,
+            SettableMetadata(contentType: 'image/jpeg'),
+          );
+          imageUrl = await storageRef.getDownloadURL();
+        }
 
         await cardRef.set(<String, dynamic>{
           'deckId': deckId,
@@ -189,22 +194,24 @@ class PartySessionCardSyncService {
     required String deckId,
     required CollectionReference<Map<String, dynamic>> cardsCollection,
   }) async {
-    final folder = _storage.ref('partySessionsMedia/$partyId/$uid');
-    try {
-      final listed = await folder.listAll();
-      for (final item in listed.items) {
-        await item.delete();
-      }
-    } on FirebaseException catch (error) {
-      // First-time hands have no folder yet; treat missing prefix as success.
-      if (error.code != 'object-not-found') {
-        rethrow;
+    if (SharedTestMedia.applies(uid)) {
+      await SharedTestMedia.clear(partyId, uid);
+    } else {
+      final folder = _storage.ref('partySessionsMedia/$partyId/$uid');
+      try {
+        final listed = await folder.listAll();
+        for (final item in listed.items) {
+          await item.delete();
+        }
+      } on FirebaseException catch (error) {
+        // First-time hands have no folder yet; treat missing prefix as success.
+        if (error.code != 'object-not-found') {
+          rethrow;
+        }
       }
     }
-
-    final staleCards = await cardsCollection
-        .where('deckId', isEqualTo: deckId)
-        .get();
+    final staleCards =
+        await cardsCollection.where('deckId', isEqualTo: deckId).get();
     for (final doc in staleCards.docs) {
       await doc.reference.delete();
     }

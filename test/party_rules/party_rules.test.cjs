@@ -325,6 +325,23 @@ test('eight players can select, ready and start within rule evaluation limits', 
   }));
 });
 
+test('eight leased pool players can select seven cards, ready and start within rule limits', async () => {
+  const ids = Array.from({length: 8}, (_, i) => `promptd-pool-${String(i+1).padStart(2, '0')}`);
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'promptdTestPool/state'), {
+    slots: Object.fromEntries(ids.map(uid => [uid, {leaseId: 'lease', expiresAtMs: Date.now()+60000}]))
+  }));
+  const pooled = uid => env.authenticatedContext(uid, {promptdPoolLease: 'lease'}).firestore();
+  const host = pooled(ids[0]);
+  await create(host, ids[0]);
+  for (const uid of ids.slice(1)) await join(pooled(uid), uid);
+  await chooseGame(host);
+  for (const uid of ids) {
+    await select(pooled(uid), uid);
+    await ready(pooled(uid), uid);
+  }
+  await assertSucceeds(updateDoc(partyRef(host), {phase: 'playing', updatedAt: serverTimestamp()}));
+});
+
 test('pending invitation query filters resolved invitations and protects recipients', async () => {
   await create();
   const host = db('host'), guest = db('guest');
