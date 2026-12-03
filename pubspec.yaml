@@ -71,6 +71,8 @@ flutter:
     # Splash Screen
     - assets/splash_screen/
     # Character poses
+    - assets/characters/this_guy_pose/
+    - assets/characters/thumb_up_pose/
     - assets/characters/wave_pose/
     - assets/characters/disband_pose/
     - assets/characters/leave_pose/
