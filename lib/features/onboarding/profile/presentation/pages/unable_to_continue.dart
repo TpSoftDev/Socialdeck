@@ -81,10 +81,9 @@ class UnableToContinuePage extends ConsumerWidget {
                       ),
                     ),
 
-                    //------------------------ Visual Placeholder -----------------//
-                    // This is the same general placeholder area shown in the design.
-                    // Later, you may replace this with a Rive animation if desired.
-                    buildVisualPlaceholder(context, SDeckIcon.checkeredBackground),
+                    const SDeckVisualPlaceholder(
+                      asset: SDeckOnboardingAssets.unableToContinue,
+                    ),
 
                     const SizedBox(height: SDeckSpace.padding16),
 
@@ -155,22 +154,4 @@ class UnableToContinuePage extends ConsumerWidget {
       ),
     );
   }
-}
-
-//*************************** Helper Methods ********************************//
-//------------------------ Visual Placeholder ----------------------------//
-// Reuses the checkered background for now.
-// Replace with your final image or Rive animation when ready.
-Widget buildVisualPlaceholder(BuildContext context, String imagePath) {
-  return Container(
-    width: double.infinity,
-    height: 130,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(SDeckRadius.borderRadius16),
-      image: DecorationImage(
-        image: AssetImage(imagePath),
-        fit: BoxFit.cover,
-      ),
-    ),
-  );
 }

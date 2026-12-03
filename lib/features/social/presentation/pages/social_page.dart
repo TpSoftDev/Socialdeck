@@ -44,6 +44,10 @@ class SocialPage extends ConsumerWidget {
                     SDeckImageTarget(
                       title: 'Find Friends',
                       description: 'Search and request to be friends',
+                      background: const SDeckVisualPlaceholder(
+                        asset: SDeckSocialAssets.findFriends,
+                        borderRadius: BorderRadius.zero,
+                      ),
                       onTap: () => context.go('/social/find-friends'),
                     ),
 

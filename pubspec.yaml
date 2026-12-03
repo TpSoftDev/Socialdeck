@@ -84,6 +84,7 @@ flutter:
     - assets/Photos/
     # Themed LM/DM Feature Assets
     - assets/Home/
+    - assets/Onboarding/
     - assets/Party/
     - assets/Promptd/
     - assets/Decks/

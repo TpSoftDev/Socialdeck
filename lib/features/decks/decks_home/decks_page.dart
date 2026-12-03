@@ -106,6 +106,10 @@ class _DecksPageState extends ConsumerState<DecksPage> {
           SDeckImageTarget(
             title: 'Quick Pics',
             description: 'Save cards to revisit or replay',
+            background: const SDeckVisualPlaceholder(
+              asset: SDeckDecksAssets.quickPics,
+              borderRadius: BorderRadius.zero,
+            ),
             onTap: () => context.push(AppPaths.quickPics),
           ),
 
@@ -206,13 +210,8 @@ class _DecksPageState extends ConsumerState<DecksPage> {
   Widget _buildEmptyState(BuildContext context) {
     return Column(
       children: [
-        AspectRatio(
-          aspectRatio: 370 / 185,
-          child: SDeckVisualPlaceholder(
-            borderRadius: BorderRadius.circular(
-              SDeckRadius.borderRadius16,
-            ),
-          ),
+        const SDeckVisualPlaceholder(
+          asset: SDeckDecksAssets.createFirstDeck,
         ),
         const SizedBox(height: 10),
         Center(

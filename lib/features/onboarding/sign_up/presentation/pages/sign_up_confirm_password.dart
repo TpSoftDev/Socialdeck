@@ -138,17 +138,9 @@ class _SignUpConfirmPasswordPageState
         onNextPressed: _onNextPressed,
         nextButtonLabel: 'Next',
         onBackPressed: _onBackPressed,
-        topVisual: buildConfirmPasswordVisual(context),
-      ),
-    );
-  }
-
-  Widget buildConfirmPasswordVisual(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(SDeckRadius.borderRadius16),
-      child: AspectRatio(
-        aspectRatio: 4 / 1,
-        child: Image.asset(SDeckIcon.checkeredBackground, fit: BoxFit.cover),
+        topVisual: const SDeckVisualPlaceholder(
+          asset: SDeckOnboardingAssets.password,
+        ),
       ),
     );
   }

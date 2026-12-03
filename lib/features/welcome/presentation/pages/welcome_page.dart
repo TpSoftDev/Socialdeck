@@ -29,8 +29,10 @@ class WelcomePage extends ConsumerWidget {
                         //------------------------ Top Space ------------------------//
                         const SizedBox(height: SDeckSpace.padding24),
 
-                        //------------------------ Visual Placeholder --------------------------//
-                        buildVisualPlaceholder(context),
+                        //------------------------ Opening artwork --------------------------//
+                        const SDeckVisualPlaceholder(
+                          asset: SDeckOnboardingAssets.opening,
+                        ),
 
                         const SizedBox(height: SDeckSpace.gap24),
 
@@ -124,16 +126,4 @@ class WelcomePage extends ConsumerWidget {
     );
   }
 
-  //*************************** Helper Methods ********************************//
-
-  //------------------------ Visual Placeholder ----------------------------//
-  Widget buildVisualPlaceholder(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(SDeckRadius.borderRadius16),
-      child: AspectRatio(
-        aspectRatio: 1,
-        child: Image.asset(SDeckIcon.checkeredBackground, fit: BoxFit.cover),
-      ),
-    );
-  }
 }

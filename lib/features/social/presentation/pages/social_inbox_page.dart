@@ -47,9 +47,8 @@ class _SocialInboxPageState extends ConsumerState<SocialInboxPage> {
                 child: Column(
                   children: [
                     //------------------- Rive Animation ------------------//
-                    AspectRatio(
-                      aspectRatio: 370 / 92.5,
-                      child: const SDeckVisualPlaceholder(),
+                    const SDeckVisualPlaceholder(
+                      asset: SDeckSocialAssets.inbox,
                     ),
 
                     const SizedBox(height: SDeckSpace.gap12),

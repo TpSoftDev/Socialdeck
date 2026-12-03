@@ -226,13 +226,8 @@ class _QuickPicsPageState extends ConsumerState<QuickPicsPage> {
   Widget _buildEmptyState(BuildContext context) {
     return Column(
       children: [
-        AspectRatio(
-          aspectRatio: 370 / 185,
-          child: SDeckVisualPlaceholder(
-            borderRadius: BorderRadius.circular(
-              SDeckRadius.borderRadius16,
-            ),
-          ),
+        const SDeckVisualPlaceholder(
+          asset: SDeckDecksAssets.saveCardForLater,
         ),
         const SizedBox(height: 10),
         Center(

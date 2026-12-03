@@ -77,19 +77,8 @@ class _SignUpPageState extends ConsumerState<SignUpPage> {
             : null,
         isLoading: validationState.isLoading,
         onBackPressed: _onBackPressed,
-        topVisual: _buildEmailVisual(context),
-      ),
-    );
-  }
-
-  Widget _buildEmailVisual(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(SDeckRadius.borderRadius16),
-      child: AspectRatio(
-        aspectRatio: 4 / 1,
-        child: Image.asset(
-          SDeckIcon.checkeredBackground,
-          fit: BoxFit.cover,
+        topVisual: const SDeckVisualPlaceholder(
+          asset: SDeckOnboardingAssets.email,
         ),
       ),
     );

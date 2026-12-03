@@ -76,23 +76,8 @@ class _LoginForgotPasswordPageState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final width = constraints.maxWidth;
-                        return Container(
-                          width: width,
-                          height: 92,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(
-                              SDeckRadius.borderRadius16,
-                            ),
-                            image: const DecorationImage(
-                              image: AssetImage(SDeckIcon.checkeredBackground),
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                        );
-                      },
+                    const SDeckVisualPlaceholder(
+                      asset: SDeckOnboardingAssets.forgotPassword,
                     ),
                     Text(
                       prompt,

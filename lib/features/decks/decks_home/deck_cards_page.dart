@@ -246,13 +246,8 @@ class _DeckCardsPageState extends ConsumerState<DeckCardsPage> {
   Widget _buildEmptyState(BuildContext context) {
     return Column(
       children: [
-        AspectRatio(
-          aspectRatio: 370 / 185,
-          child: SDeckVisualPlaceholder(
-            borderRadius: BorderRadius.circular(
-              SDeckRadius.borderRadius16,
-            ),
-          ),
+        const SDeckVisualPlaceholder(
+          asset: SDeckDecksAssets.addCards,
         ),
         const SizedBox(height: 10),
         Center(

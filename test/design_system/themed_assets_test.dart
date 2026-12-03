@@ -129,6 +129,69 @@ void main() {
     });
   });
 
+  group('SDeckSocialAssets disk integrity', () {
+    test('contains the wired Social art and every declared path exists on disk', () {
+      expect(SDeckSocialAssets.all.length, equals(4));
+
+      final missing = <String>[];
+      for (final asset in SDeckSocialAssets.all) {
+        for (final path in asset.paths) {
+          if (!File(path).existsSync()) {
+            missing.add(path);
+          }
+        }
+      }
+
+      expect(
+        missing,
+        isEmpty,
+        reason: 'Missing Social asset files on disk:\n${missing.join('\n')}',
+      );
+    });
+  });
+
+  group('SDeckDecksAssets disk integrity', () {
+    test('contains the wired Decks art and every declared path exists on disk', () {
+      expect(SDeckDecksAssets.all.length, equals(4));
+
+      final missing = <String>[];
+      for (final asset in SDeckDecksAssets.all) {
+        for (final path in asset.paths) {
+          if (!File(path).existsSync()) {
+            missing.add(path);
+          }
+        }
+      }
+
+      expect(
+        missing,
+        isEmpty,
+        reason: 'Missing Decks asset files on disk:\n${missing.join('\n')}',
+      );
+    });
+  });
+
+  group('SDeckOnboardingAssets disk integrity', () {
+    test('contains the wired Onboarding art and every declared path exists on disk', () {
+      expect(SDeckOnboardingAssets.all.length, equals(7));
+
+      final missing = <String>[];
+      for (final asset in SDeckOnboardingAssets.all) {
+        for (final path in asset.paths) {
+          if (!File(path).existsSync()) {
+            missing.add(path);
+          }
+        }
+      }
+
+      expect(
+        missing,
+        isEmpty,
+        reason: 'Missing Onboarding asset files on disk:\n${missing.join('\n')}',
+      );
+    });
+  });
+
   group('SDeckHomeAssets disk integrity', () {
     test('contains the 6 Home pairs and every declared path exists on disk', () {
       expect(SDeckHomeAssets.all.length, equals(6));

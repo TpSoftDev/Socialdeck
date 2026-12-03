@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 
 import '../../tokens/index.dart';
 import '../inputs/input_enums.dart';
+import '../placeholders/sdeck_visual_placeholder.dart';
 import 'sdeck_input_dialog.dart';
 
 //======================= SDeckPartyInGameNameInputDialog =====================//
@@ -31,7 +32,6 @@ class SDeckPartyInGameNameInputDialog extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.dialogWidth,
-    this.contentHeight = 92.5,
   });
 
   final TextEditingController controller;
@@ -45,7 +45,6 @@ class SDeckPartyInGameNameInputDialog extends StatelessWidget {
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final double? dialogWidth;
-  final double contentHeight;
 
   List<TextInputFormatter> get _formatters => <TextInputFormatter>[
     LengthLimitingTextInputFormatter(maxLength),
@@ -62,9 +61,13 @@ class SDeckPartyInGameNameInputDialog extends StatelessWidget {
       title: "Let's Begin!",
       showDescription: false,
       showVisualPlaceholder: true,
+      content: const SDeckVisualPlaceholder(
+        asset: SDeckSocialAssets.inGameName,
+        borderRadius: BorderRadius.zero,
+      ),
+      contentHeight: width / SDeckSocialAssets.inGameName.aspectRatio,
       showClose: true,
       showInputSideIcons: false,
-      contentHeight: contentHeight,
       dialogWidth: width,
       onClose: onClose,
       inputLabel: 'In-Game Name',

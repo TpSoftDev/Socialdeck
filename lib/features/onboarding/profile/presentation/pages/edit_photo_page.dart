@@ -89,6 +89,13 @@ class _EditPhotoPageState extends ConsumerState<EditPhotoPage> {
                 tipIcon: SDeckIcon.information,
                 tipTitle: 'Comedy Tip',
                 tipDescription: 'This works best with head-and-shoulders photos.',
+                tipImage: const SizedBox(
+                  width: SDeckSize.size96,
+                  height: SDeckSize.size96,
+                  child: SDeckVisualPlaceholder(
+                    asset: SDeckOnboardingAssets.profileCardComedyTip,
+                  ),
+                ),
                 onClosePressed: () => Navigator.of(sheetContext).pop(),
                 buttons: [
                   SDeckSolidButton(
