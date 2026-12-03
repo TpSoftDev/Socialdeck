@@ -77,6 +77,9 @@ flutter:
     - assets/characters/disband_pose/
     - assets/characters/leave_pose/
     - assets/characters/wave_right_pose/
+    - assets/characters/bang_pose/
+    - assets/characters/idle_pose/
+    - assets/characters/sweet_pose/
     # Photos
     - assets/Photos/
     # Themed LM/DM Feature Assets

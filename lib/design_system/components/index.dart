@@ -21,6 +21,9 @@ export 'characters/sdeck_this_guy_pose.dart';
 export 'characters/sdeck_thumb_up_pose.dart';
 export 'characters/sdeck_wave_pose.dart';
 export 'characters/sdeck_wave_right_pose.dart';
+export 'characters/sdeck_bang_pose.dart';
+export 'characters/sdeck_idle_pose.dart';
+export 'characters/sdeck_sweet_pose.dart';
 export 'cards/playing_card_enums.dart';
 export 'cards/sdeck_playing_card.dart';
 
