@@ -52,8 +52,12 @@ class PromptdVotingPhaseView extends StatelessWidget {
       child: SafeArea(
         child: Column(
           children: [
+            // Keep the timer and navigation controls fixed.
             SDeckPromptdTopBar(
-              type: revealVotes ? SDeckPromptdTopBarType.default_ : SDeckPromptdTopBarType.timer,
+              type:
+                  revealVotes
+                      ? SDeckPromptdTopBarType.default_
+                      : SDeckPromptdTopBarType.timer,
               showRoundDetails: !revealVotes || voteCounts.isNotEmpty,
               round: 'Results',
               opposingPlayer: 'Round ${scenario.roundNumber}',
@@ -61,22 +65,26 @@ class PromptdVotingPhaseView extends StatelessWidget {
               onPausePressed: onPause,
               onRightIconPressed: onMore,
             ),
-            Padding(
-              // The frame's bubble area is 132: the bubble, then 16 below it.
-              padding: const EdgeInsets.fromLTRB(
-                SDeckSpace.margin16,
-                0,
-                SDeckSpace.margin16,
-                SDeckSpace.gap16,
-              ),
-              child: SDeckSpeechBubble(
-                text: scenario.prompt,
-              ),
-            ),
+
+            // The prompt and all voting rows now scroll together.
             Expanded(
               child: ListView(
+                key: PageStorageKey<String>('promptd-voting-${scenario.id}'),
                 padding: EdgeInsets.zero,
                 children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      SDeckSpace.margin16,
+                      0,
+                      SDeckSpace.margin16,
+                      SDeckSpace.gap16,
+                    ),
+                    child: SDeckSpeechBubble(
+                      text: scenario.prompt,
+                      compact: true,
+                    ),
+                  ),
+
                   for (var i = 0; i < scenario.submissions.length; i++)
                     _row(scenario.submissions[i], i),
                 ],
@@ -88,41 +96,53 @@ class PromptdVotingPhaseView extends StatelessWidget {
     );
   }
 
-  // The shared row has no tap of its own. The screen still needs one.
+  // The shared row has no tap of its own.
+  // Preserve the existing voting interaction.
   Widget _row(PromptdSubmission submission, int index) {
     final selected = selectedSubmissionId == submission.id;
+
     final isYou =
         currentPlayerId != null && submission.playerId == currentPlayerId;
+
     final count = voteCounts[submission.id] ?? 0;
+
     return GestureDetector(
-      onTap: votingLocked || revealVotes || scenario.submissions.any((s) => s.playerId == currentPlayerId)
-          ? null
-          : () => onVoteSelected?.call(submission.id),
+      key: ValueKey(submission.id),
+      onTap:
+          votingLocked ||
+                  revealVotes ||
+                  scenario.submissions.any((s) => s.playerId == currentPlayerId)
+              ? null
+              : () => onVoteSelected?.call(submission.id),
       child: SDeckVoteTarget(
-        // A pair fills 308. Three rows split the same content area at 205.33.
+        // Preserve the existing Figma row heights.
         height: scenario.submissions.length >= 3 ? 205.33 : 308,
         label: '#${submission.rank}',
-        color: index.isEven
-            ? SDeckVoteTargetColor.tangerine
-            : SDeckVoteTargetColor.mintGreen,
-        cardPosition: index.isEven
-            ? SDeckVoteTargetCardPosition.left
-            : SDeckVoteTargetCardPosition.right,
+        color:
+            index.isEven
+                ? SDeckVoteTargetColor.tangerine
+                : SDeckVoteTargetColor.mintGreen,
+        cardPosition:
+            index.isEven
+                ? SDeckVoteTargetCardPosition.left
+                : SDeckVoteTargetCardPosition.right,
         selected: selected || isYou,
         showInfo: !revealVotes || count > 0,
-        caption: revealVotes
-            ? null
-            : isYou
-            ? 'You'
-            : selected
-            ? 'Selected'
-            : null,
+        caption:
+            revealVotes
+                ? null
+                : isYou
+                ? 'You'
+                : selected
+                ? 'Selected'
+                : null,
         imagePath: submission.imagePath,
-        voters: revealVotes
-            ? List.filled(count, const SDeckVoteTargetVoter())
-            : selected || isYou
-            ? const [SDeckVoteTargetVoter()]
-            : const [],
+        voters:
+            revealVotes
+                ? List.filled(count, const SDeckVoteTargetVoter())
+                : selected || isYou
+                ? const [SDeckVoteTargetVoter()]
+                : const [],
       ),
     );
   }

@@ -149,37 +149,38 @@ class _PartyPickDeckCardsPageState extends State<PartyPickDeckCardsPage> {
                 ),
                 const SizedBox(height: SDeckSpace.gap12),
                 Wrap(
-              spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final card in cards)
-                  SizedBox(
-                    width: cellWidth,
-                    height: cellHeight,
-                    child: Transform.rotate(
-                      angle: card.tiltDegrees * math.pi / 180,
-                      child: GestureDetector(
-                        onTap: () => _toggleCard(card),
-                        child: FittedBox(
-                          fit: BoxFit.fill,
-                          child: SDeckPlayingCard(
-                            size: SDeckPlayingCardSize.small,
-                            shadow: SDeckPlayingCardShadow.none,
-                            state: _isSelected(card)
-                                ? SDeckPlayingCardState.selected
-                                : SDeckPlayingCardState.default_,
-                            imagePath:
-                                _resolvedPaths[card.id] ?? card.localPath,
-                            scale: card.scale,
-                            panX: card.panX,
-                            panY: card.panY,
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final card in cards)
+                      SizedBox(
+                        width: cellWidth,
+                        height: cellHeight,
+                        child: Transform.rotate(
+                          angle: card.tiltDegrees * math.pi / 180,
+                          child: GestureDetector(
+                            onTap: () => _toggleCard(card),
+                            child: FittedBox(
+                              fit: BoxFit.fill,
+                              child: SDeckPlayingCard(
+                                size: SDeckPlayingCardSize.small,
+                                shadow: SDeckPlayingCardShadow.none,
+                                state:
+                                    _isSelected(card)
+                                        ? SDeckPlayingCardState.selected
+                                        : SDeckPlayingCardState.default_,
+                                imagePath:
+                                    _resolvedPaths[card.id] ?? card.localPath,
+                                scale: card.scale,
+                                panX: card.panX,
+                                panY: card.panY,
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
-              ],
-            ),
+                  ],
+                ),
               ],
             ),
           );
@@ -226,9 +227,7 @@ class _PartyPickDeckCardsPageState extends State<PartyPickDeckCardsPage> {
         if (!mounted) return;
         return;
       }
-      drafts.add(
-        NewDeckCardDraft(localPath: path, assetId: card.assetId),
-      );
+      drafts.add(NewDeckCardDraft(localPath: path, assetId: card.assetId));
     }
     if (!mounted) return;
     context.pop(drafts);

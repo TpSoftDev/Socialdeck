@@ -47,34 +47,53 @@ class PromptdResultsPhaseView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final revealed = display != null && (showFinalScores || showKillReveal);
+
     final winnerIndex = _winnerIndex();
+
     return ColoredBox(
       color: context.semantic.surface,
       child: SafeArea(
         child: Column(
           children: [
+            // Keep the results header fixed.
             SDeckPromptdTopBar(
               round: 'Results',
-              opposingPlayer: _missed
-                  ? "You didn't vote"
-                  : 'Round ${scenario.roundNumber}',
+              opposingPlayer:
+                  _missed ? "You didn't vote" : 'Round ${scenario.roundNumber}',
             ),
-            Padding(
-              padding: const EdgeInsets.all(SDeckSpace.margin16),
-              child: SDeckSpeechBubble(text: scenario.prompt),
-            ),
+
+            // The prompt and results now scroll together.
             Expanded(
               child: SingleChildScrollView(
-                child: SDeckVotingResults(
-                  entries: [
-                    for (var i = 0; i < scenario.submissions.length; i++)
-                      _entry(scenario.submissions[i], i),
+                key: PageStorageKey<String>('promptd-results-${scenario.id}'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(SDeckSpace.margin16),
+                      child: SDeckSpeechBubble(
+                        text: scenario.prompt,
+                        compact: true,
+                      ),
+                    ),
+
+                    SDeckVotingResults(
+                      entries: [
+                        for (var i = 0; i < scenario.submissions.length; i++)
+                          _entry(scenario.submissions[i], i),
+                      ],
+                      winnerIndex: winnerIndex,
+                      currentPlayerScoreChange:
+                          scenario.submissions.any(
+                                (s) => s.playerId == viewerId,
+                              )
+                              ? null
+                              : results.playerScoreChange,
+                      revealed: revealed,
+                      doubleKill: display?.outcome == 'doubleKill',
+                      onFinished: onContinue,
+                    ),
                   ],
-                  winnerIndex: winnerIndex,
-                  currentPlayerScoreChange: scenario.submissions.any((s) => s.playerId == viewerId) ? null : results.playerScoreChange,
-                  revealed: revealed,
-                  doubleKill: display?.outcome == 'doubleKill',
-                  onFinished: onContinue,
                 ),
               ),
             ),
@@ -86,10 +105,13 @@ class PromptdResultsPhaseView extends StatelessWidget {
 
   int _winnerIndex() {
     final ids = display?.winnerIds ?? const <String>[];
+
     final index = scenario.submissions.indexWhere(
       (submission) => ids.contains(submission.playerId),
     );
+
     if (index >= 0) return index;
+
     return 0;
   }
 
@@ -97,23 +119,26 @@ class PromptdResultsPhaseView extends StatelessWidget {
     final won =
         submission.playerId != null &&
         (display?.winnerIds.contains(submission.playerId) ?? false);
+
     return SDeckVotingResultEntry(
       rank: submission.playerName ?? '#${submission.rank}',
       pointsAwarded: results.forSubmission(submission.id)?.points,
-      color: index.isEven
-          ? SDeckVoteTargetColor.tangerine
-          : SDeckVoteTargetColor.mintGreen,
-      cardPosition: index.isEven
-          ? SDeckVoteTargetCardPosition.left
-          : SDeckVoteTargetCardPosition.right,
+      color:
+          index.isEven
+              ? SDeckVoteTargetColor.tangerine
+              : SDeckVoteTargetColor.mintGreen,
+      cardPosition:
+          index.isEven
+              ? SDeckVoteTargetCardPosition.left
+              : SDeckVoteTargetCardPosition.right,
       cardImagePath: submission.imagePath,
       isCurrentPlayer: viewerId != null && submission.playerId == viewerId,
       outcome: _outcomeLabel(won),
     );
   }
 
-  // The words come from the server outcome. The seat only chooses which
-  // line this viewer reads.
+  // The words come from the server outcome.
+  // The seat only chooses which line this viewer reads.
   String? _outcomeLabel(bool won) {
     return switch (display?.outcome) {
       'tie' => 'Tie',

@@ -25,41 +25,33 @@ import 'vote_target_enums.dart';
 
 //------------------------------- SDeckVoteTarget ----------------------------//
 class SDeckVoteTarget extends StatelessWidget {
-  // Figma tilts the playing card by this many degrees.
   static const double _cardTiltDegrees = -1.25;
 
-  // Voter cluster: 64px circles, two per row, inside a 180px column.
   static const double _voterSize = 64;
   static const double _voterClusterWidth = 180;
 
-  // One photo under a caption, as in the Selected and You frames.
   static const double _captionPhotoSize = 96;
 
-  /// Rank shown in the open column, for example `#1`.
+  /// Rank or player name shown in the open column.
   /// Hidden when [voters] is not empty and [caption] is null.
   final String label;
 
   final SDeckVoteTargetColor color;
   final SDeckVoteTargetCardPosition cardPosition;
 
-  /// Deeper band fill. The rank switches to the light swatch.
   final bool selected;
   final bool showInfo;
 
-  /// Line under the rank, such as `Selected` or `You`.
-  /// Keeps the rank visible and shows one 96px photo when [voters] is set.
+  /// Line under the rank, such as Selected or You.
   final String? caption;
 
-  /// Voter photos. With no [caption], these replace the rank as 64px circles.
   final List<SDeckVoteTargetVoter> voters;
 
-  /// Photo inside the playing card. Null shows the checkered placeholder.
   final String? imagePath;
   final double scale;
   final double panX;
   final double panY;
 
-  /// Band height from the voting frame. Null keeps the row at its content height.
   /// A pair uses 308. A throuple uses 205.33.
   final double? height;
 
@@ -79,7 +71,6 @@ class SDeckVoteTarget extends StatelessWidget {
     this.height,
   });
 
-  //*************************** Build *****************************************//
   @override
   Widget build(BuildContext context) {
     final Color surface = switch ((color, selected)) {
@@ -92,6 +83,7 @@ class SDeckVoteTarget extends StatelessWidget {
       (SDeckVoteTargetColor.mintGreen, true) =>
         context.component.voteTargetSurfaceMintGreenSelected,
     };
+
     final Color titleColor = switch ((color, selected)) {
       (SDeckVoteTargetColor.tangerine, false) =>
         context.component.voteTargetTitleTangerine,
@@ -102,12 +94,14 @@ class SDeckVoteTarget extends StatelessWidget {
       (SDeckVoteTargetColor.mintGreen, true) =>
         context.component.voteTargetTitleMintGreenSelected,
     };
+
     final Color descriptionColor = switch (color) {
       SDeckVoteTargetColor.tangerine =>
         context.component.voteTargetDescriptionTangerine,
       SDeckVoteTargetColor.mintGreen =>
         context.component.voteTargetDescriptionMintGreen,
     };
+
     final Color band = surface;
 
     final Widget card = Transform.rotate(
@@ -121,11 +115,21 @@ class SDeckVoteTarget extends StatelessWidget {
         panY: panY,
       ),
     );
-    final Widget rank = Text(
-      label,
-      textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.h1.copyWith(color: titleColor),
+
+    // Keep player names and ranks on a single line.
+    // Flutter adds an ellipsis when the available width is exceeded.
+    final Widget rank = SizedBox(
+      width: double.infinity,
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        style: Theme.of(context).textTheme.h1.copyWith(color: titleColor),
+      ),
     );
+
     final Widget info = AnimatedSwitcher(
       duration: const Duration(milliseconds: 400),
       child:
@@ -153,7 +157,9 @@ class SDeckVoteTarget extends StatelessWidget {
         ),
       ),
     );
+
     if (height == null) return row;
+
     return SizedBox(
       height: height,
       width: double.infinity,
@@ -173,6 +179,9 @@ class SDeckVoteTarget extends StatelessWidget {
         Text(
           caption!,
           textAlign: TextAlign.center,
+          maxLines: 1,
+          softWrap: false,
+          overflow: TextOverflow.ellipsis,
           style: Theme.of(
             context,
           ).textTheme.bodyLarge?.copyWith(color: descriptionColor),
