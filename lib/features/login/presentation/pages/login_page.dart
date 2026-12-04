@@ -117,7 +117,9 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         errorMessage: validationState.errorMessage,
         isLoading: validationState.isLoading,
         noteMessage: "Enter the email address you used to sign up.",
-        showTopVisualPlaceholder: true,
+        topVisual: const SDeckVisualPlaceholder(
+          asset: SDeckOnboardingAssets.email,
+        ),
         // Pass custom back button callback
         onBackPressed: _onBackPressed,
       ),

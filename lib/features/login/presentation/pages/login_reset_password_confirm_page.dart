@@ -223,7 +223,9 @@ class _LoginResetPasswordConfirmPageState
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SDeckVisualPlaceholder(height: 92),
+                      const SDeckVisualPlaceholder(
+                        asset: SDeckOnboardingAssets.password,
+                      ),
                       SDeckInput(
                         size: SDeckInputSize.large,
                         label: "New Password",

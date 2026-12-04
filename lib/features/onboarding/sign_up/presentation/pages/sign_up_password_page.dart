@@ -79,19 +79,8 @@ class _SignUpPasswordPageState extends ConsumerState<SignUpPasswordPage> {
             : null,
         isLoading: validationState.isLoading,
         onBackPressed: _onBackPressed,
-        topVisual: buildPasswordVisual(context),
-      ),
-    );
-  }
-
-  Widget buildPasswordVisual(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(SDeckRadius.borderRadius16),
-      child: AspectRatio(
-        aspectRatio: 4 / 1,
-        child: Image.asset(
-          SDeckIcon.checkeredBackground,
-          fit: BoxFit.cover,
+        topVisual: const SDeckVisualPlaceholder(
+          asset: SDeckOnboardingAssets.password,
         ),
       ),
     );

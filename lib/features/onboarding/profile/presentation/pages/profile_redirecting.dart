@@ -3,8 +3,7 @@
 // Displays a loading indicator while the app prepares the profile route.
 // Navigates to introduce-card exactly once when the provider signals readiness.
 //
-// TODO: Replace the placeholder visual with the Rive spinLoader animation
-//       once the .riv asset is available.
+// The 64 mark is Loading LM&DM until the Rive spinLoader lands.
 /*---------------------------------------------------------------------*/
 
 import 'dart:async';
@@ -52,13 +51,11 @@ class _ProfileRedirectingPageState
           height: 402,
           width: double.infinity,
           child: Center(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(SDeckRadius.borderRadius16),
-              child: Image.asset(
-                SDeckIcon.checkeredBackground,
-                height: 64,
-                width: 64,
-                fit: BoxFit.cover,
+            child: const SizedBox(
+              width: 64,
+              height: 64,
+              child: SDeckVisualPlaceholder(
+                asset: SDeckOnboardingAssets.loading,
               ),
             ),
           ),

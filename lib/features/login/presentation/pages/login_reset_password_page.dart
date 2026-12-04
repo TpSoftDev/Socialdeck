@@ -121,7 +121,9 @@ class _LoginResetPasswordPageState extends ConsumerState<LoginResetPasswordPage>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SDeckVisualPlaceholder(height: 92),
+                      const SDeckVisualPlaceholder(
+                        asset: SDeckOnboardingAssets.password,
+                      ),
                       const SizedBox(height: SDeckSpace.gap16),
                       if (!hasCode)
                         Padding(
