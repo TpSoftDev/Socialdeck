@@ -8,10 +8,10 @@ const key = id => `promptdGameplay/${id}`;
 const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,100}$/.test(id);
 
 export function buildGameplayJob({ gameId, playerIds, rounds, session }, now = Date.now()) {
-  if (!validId(gameId) || !Array.isArray(playerIds) || ![4,6,8].includes(playerIds.length) ||
+  if (!validId(gameId) || !Array.isArray(playerIds) || ![4,5,6,7,8].includes(playerIds.length) ||
     playerIds.some(id => !validId(id)) || new Set(playerIds).size !== playerIds.length ||
     !Number.isInteger(rounds) || rounds < 1 || rounds > 5) {
-    fail('invalid-argument', 'Use a unique game ID, 4/6/8 distinct players and 1–5 rounds. Odd-player matchmaking is not decided.');
+    fail('invalid-argument', 'Use a unique game ID, 4–8 distinct players and 1–5 rounds.');
   }
   validateProfile(session.profile);
   if (!session.effective || !Array.isArray(session.feedback) || !Array.isArray(session.history)) fail('invalid-argument', 'A finalized server-owned prompt session is required.');
@@ -22,7 +22,7 @@ export function buildGameplayJob({ gameId, playerIds, rounds, session }, now = D
     priorPrompts: session.priorPrompts ?? [],
   }});
   const version = fingerprint(frozen);
-  return { gameId, version, ...frozen, count: playerIds.length / 2, ready: [], status: 'preparing', createdAt: now, attempts: {}, failureCount: 0 };
+  return { gameId, version, ...frozen, count: Math.floor(playerIds.length / 2), ready: [], status: 'preparing', createdAt: now, attempts: {}, failureCount: 0 };
 }
 
 export class GameplayPrompts {

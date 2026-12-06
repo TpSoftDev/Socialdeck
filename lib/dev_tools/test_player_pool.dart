@@ -7,6 +7,22 @@ class ReservedTestPlayer {
   final String uid, name;
 }
 
+// Restored Firebase authentication can outlive the shared account reservation.
+// Never renew/reclaim an expired lease or sign out personal users here.
+Future<void> restoreSharedTestLogin({
+  required String? uid,
+  required Future<void> Function() resume,
+  required Future<void> Function() signOut,
+}) async {
+  if (uid == null || !RegExp(r'^promptd-shared-(0[1-9]|1[0-9]|20)$').hasMatch(uid)) return;
+  try {
+    await resume();
+  } on GamePreparationException catch (error) {
+    if (!{'PERMISSION_DENIED', 'UNAUTHENTICATED', 'FAILED_PRECONDITION'}.contains(error.code)) rethrow;
+    await signOut();
+  }
+}
+
 List<ReservedTestPlayer> parseReservedPlayers(dynamic value) {
   if (value is! List || value.length < 4 || value.length > 8) {
     throw const FormatException('Expected 4 to 8 reserved players.');

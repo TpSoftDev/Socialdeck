@@ -131,7 +131,7 @@ class WaitingPlusPhaseView extends StatelessWidget {
                       if (onBackToCards != null) ...[
                         const SizedBox(height: SDeckSpace.gap16),
                         SDeckOutlineButton(
-                          text: 'Back',
+                          text: 'Change Card',
                           onPressed: onBackToCards,
                           fullWidth: true,
                         ),

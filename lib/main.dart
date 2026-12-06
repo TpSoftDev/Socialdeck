@@ -46,6 +46,7 @@ void main() async {
       );
     }
   }
+  await FirebasePlayerTestSession.instance.restoreAfterRestart();
   runApp(const ProviderScope(child: SocialdeckAppLinksScope(child: MyApp())));
 }
 

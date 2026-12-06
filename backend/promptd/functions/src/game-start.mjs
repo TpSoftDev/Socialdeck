@@ -5,6 +5,7 @@ import {randomUUID} from 'node:crypto';
 import {buildGameplayJob} from './gameplay.mjs';
 import {matchRounds} from './matchups.mjs';
 import {fail} from './errors.mjs';
+import {approvedPartySession} from './party-ai-snapshot.mjs';
 const partyKey=id=>`parties/${id}`;
 const runtimeKey=id=>`${partyKey(id)}/promptdRuntime/current`;
 function checkId(id){if(typeof id!=='string'||!/^\d{6}$/.test(id))fail('invalid-argument','Invalid party code.');}
@@ -97,12 +98,10 @@ export class GameStartService {
    if(ids.length<4||ids.length>8)fail('failed-precondition','A game has 4 to 8 players.');
    if(new Set(ids).size!==ids.length||!ids.every(id=>p.members[id]?.ready&&p.members[id].cardCount===7&&p.members[id].selectionRevision===p.revision))fail('failed-precondition','Every player must pick seven cards and be ready.');
    if(!setup||setup.revision!==p.revision||!setup.sessionId)fail('failed-precondition','Save the approved AI setup before starting.');
-   const sessionDoc=await tx.get(this.db.doc(`promptdSessions/${setup.sessionId}`));
-   const record=sessionDoc.data(),session=record?.value;
-   if(!session||record.expiresAt.toMillis()<=this.clock()||session.owner!==setup.savedBy||session.prompts.length!==5||!session.prompts.every(p=>session.feedback.some(f=>f.promptId===p.id&&f.accepted)))fail('failed-precondition','The approved AI session has expired or is incomplete. Ask the host to save AI setup again.');
+   const {session,snapshot}=await approvedPartySession(this.db,tx,partyId,p,setup,this.clock());
    if(session.profile.safeMode!==p.game.safeMode||setup.settings.rounds!==p.game.rounds)fail('failed-precondition','AI settings changed. Save setup again.');
-   // The prompt job still rejects a throuple. The match records do not.
-   if([4,6,8].includes(ids.length)){
+   if(snapshot)tx.set(snapshot.ref,snapshot.value);
+   {
     const job=buildGameplayJob({gameId,playerIds:ids,rounds:p.game.rounds,session},this.clock());
     tx.create(this.db.doc(`promptdGameplay/${gameId}`),{value:job,expiresAt:new Date(this.clock()+86400000)});
     tx.create(this.db.doc(`promptdRuntimeJobs/${gameId}`),{partyId,status:'queued',createdAt:this.clock()});
@@ -146,14 +145,13 @@ export class GameStartService {
    const snap=await tx.get(this.db.doc(`promptdGameplay/${r.gameId}`));const job=snap.data()?.value;
    if(!job)fail('failed-precondition','Game preparation is unavailable.');
    const result={gameId:r.gameId,phase:job.status,startedAt:r.startedAt,serverNow:this.clock(),readyRounds:job.ready.length,totalRounds:job.rounds,currentRound:r.currentRound,canRetry:p.hostId===uid&&job.status==='failed'};
-   // IA: Temporary local pairing contract only. Replace with the gameplay team's authoritative schedule.
-   // Round 1 pairs first/last, second/second-last; both opponents get the same slot.
-   const index=job.playerIds.indexOf(uid),slot=Math.min(index,job.playerIds.length-1-index);
-   if(index<0)fail('permission-denied','You were not in this game roster.');
+   const matches=matchRounds(job.playerIds,job.rounds)[r.currentRound-1];
+   const slot=matches.findIndex(players=>players.includes(uid));
+   if(slot<0)fail('permission-denied','You were not in this game roster.');
    // IA: Generation readiness has no presentation delay; the frontend owns countdown/reveal timing.
    if(job.ready[r.currentRound-1]){
     result.prompt=job.ready[r.currentRound-1].prompts[slot];
-    result.opponent=p.members[job.playerIds[job.playerIds.length-1-index]]?.name??'Opponent';
+    result.opponent=matches[slot].filter(id=>id!==uid).map(id=>p.members[id]?.name??'Opponent').join(' & ');
    }
    return result;
   });

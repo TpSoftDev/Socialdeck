@@ -14,6 +14,7 @@ import 'prompt_custom_setup_page.dart';
 import '../../providers/custom_party_preview.dart';
 import 'package:socialdeck/features/party/party.dart';
 import 'package:socialdeck/shared/providers/auth_state_provider.dart';
+import 'package:socialdeck/features/promptd/data/game_preparation_repository.dart';
 
 //------------------------------- PromptSettingsPage -----------------------------//
 class PromptSettingsPage extends ConsumerStatefulWidget {
@@ -148,11 +149,22 @@ class _PromptSettingsState extends ConsumerState<PromptSettingsPage> {
       if (aiSession != null) {
         // IA: Save final examples and game settings atomically; never treat a failed
         // summary write as success. The lobby's Firebase stream restores it later.
-        await ref
+        final saved = await ref
             .read(partyAiSetupRepositoryProvider)
             .save(target.partyId, target.revision, draft, aiSession);
         if (!mounted || ref.read(currentUserProvider)?.uid != target.uid)
           return;
+        // Keep retries on the committed revision if the network drops while
+        // preserving the approved server session. Invites do not alter it.
+        ref.read(customSetupTargetProvider.notifier).state =
+            (uid: target.uid, partyId: target.partyId, revision: saved.revision);
+        final preparation = GamePreparationRepository();
+        try {
+          await preparation.call('preservePromptdPartySetup', target.partyId);
+        } finally {
+          preparation.close();
+        }
+        if (!mounted || ref.read(currentUserProvider)?.uid != target.uid) return;
       } else {
         // IA: Legacy explicit mock fixtures still exercise the existing Party action.
         // Production always supplies the real AI session and uses the transaction above.

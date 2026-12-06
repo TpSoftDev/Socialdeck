@@ -17,11 +17,11 @@ function setup() {
   const store=new Store();const worker=new GameplayPrompts({store,generator});return {worker,store,generator,contexts};
 }
 test('IA: every supported player/round count prepares Round 1 first and stops at the exact total',async()=>{
- for(const n of [4,6,8]) for(let rounds=1;rounds<=5;rounds++) {
+ for(const n of [4,5,6,7,8]) for(let rounds=1;rounds<=5;rounds++) {
   const {worker,contexts}=setup();await worker.start(input(n,rounds));assert.equal(contexts.length,0);
-  let job=await worker.prepareNext('game');assert.equal(job.ready.length,1);assert.equal(job.ready[0].prompts.length,n/2);
+  let job=await worker.prepareNext('game');assert.equal(job.ready.length,1);assert.equal(job.ready[0].prompts.length,Math.floor(n/2));
   while(job.status!=='complete')job=await worker.prepareNext('game');
-  assert.equal(job.ready.flatMap(r=>r.prompts).length,n/2*rounds);
+  assert.equal(job.ready.flatMap(r=>r.prompts).length,Math.floor(n/2)*rounds);
   await worker.prepareNext('game');assert.equal(contexts.length,rounds);
  }
 });
@@ -50,9 +50,9 @@ test('IA: competing workers cannot duplicate the active round',async()=>{
  await assert.rejects(worker.prepareNext('game'),{code:'aborted'});
  release({texts:['one','two'],metadata:{}});await active;
 });
-test('IA: reject odd rosters, duplicate players and invalid round counts',async()=>{
+test('IA: reject unsupported rosters, duplicate players and invalid round counts',async()=>{
  const {worker}=setup();
- for(const bad of [input(5),input(7),input(4,0),input(4,6),{...input(),playerIds:['p','p','q','r']}])await assert.rejects(worker.start(bad),{code:'invalid-argument'});
+ for(const bad of [input(3),input(9),input(4,0),input(4,6),{...input(),playerIds:['p','p','q','r']}])await assert.rejects(worker.start(bad),{code:'invalid-argument'});
 });
 
 

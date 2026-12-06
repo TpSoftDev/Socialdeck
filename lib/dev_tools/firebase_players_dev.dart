@@ -65,6 +65,30 @@ class FirebasePlayerTestSession extends ChangeNotifier {
   bool get usesPool =>
       const String.fromEnvironment('SOCIALDECK_TEST_ACCOUNTS').isEmpty;
 
+  Future<void> restoreAfterRestart() async {
+    if (!kDebugMode || !usesPool || Firebase.app().options.projectId != 'socialdeck-dev') return;
+    final auth = FirebaseAuth.instance;
+    final user = await auth.authStateChanges().first;
+    try {
+      await restoreSharedTestLogin(
+        uid: user?.uid,
+        resume: () async {
+          await _prepareAccounts(4, reserve: false);
+          count = accounts.length;
+          selected = accounts.indexWhere((a) => a.uid == user!.uid);
+          enabled = true;
+          error = null;
+        },
+        signOut: () async {
+          if (auth.currentUser?.uid == user?.uid) await auth.signOut();
+        },
+      );
+    } catch (_) {
+      // A temporary network failure must not destroy the saved login.
+      error = 'Could not resume test players. Check your connection and resume from Dev Tools.';
+    }
+  }
+
   Future<void> _prepareAccounts(int size, {required bool reserve}) async {
     _load();
     if (!usesPool) return;

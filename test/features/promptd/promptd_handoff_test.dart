@@ -12,6 +12,7 @@ import 'package:socialdeck/features/promptd/domain/promptd_vote_handoff.dart';
 import 'package:socialdeck/features/promptd/domain/promptd_vote_models.dart';
 import 'package:socialdeck/features/promptd/presentation/promptd_round_flow_page.dart';
 import 'package:socialdeck/features/promptd/presentation/results/promptd_results_phase_view.dart';
+import 'package:socialdeck/features/promptd/presentation/results/promptd_point_results_view.dart';
 import 'package:socialdeck/features/promptd/presentation/reveal/promptd_scenario_reveal_view.dart';
 import 'package:socialdeck/features/promptd/presentation/voting/promptd_voting_phase_view.dart';
 
@@ -71,11 +72,13 @@ void main() {
     for(final viewer in ['voter',scenario.submissions.first.playerId!]) {
       await _pump(tester, PromptdResultsPhaseView(scenario: scenario,results: results,display: display,viewerId: viewer));
       await tester.pump(const Duration(seconds: 1));
-      final result = tester.widget<SDeckVotingResults>(find.byType(SDeckVotingResults));
-      expect(result.entries.first.pointsAwarded,60);
-      expect(result.entries.last.pointsAwarded,20);
-      expect(result.currentPlayerScoreChange,viewer == 'voter' ? -50 : null);
-      expect(result.entries.first.outcome,'Winner!');
+      final result = tester.widget<PromptdPointResultsView>(find.byType(PromptdPointResultsView));
+      expect(result.entries[0].points,60);
+      expect(result.entries[1].points,20);
+      expect(result.entries.where((e) => e.layout == PromptdPointLayout.compact).map((e) => e.points),
+          viewer == 'voter' ? [-50] : isEmpty);
+      expect(result.entries.first.announcement,'Winner!');
+      expect(result.entries.first.cardImagePath,scenario.submissions.first.imagePath);
     }
   });
 

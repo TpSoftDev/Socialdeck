@@ -52,7 +52,7 @@ test('start writes the circle matches for a pair room and a throuple room',async
  const fiveId=(await new GameStartService(five.db,()=>1_000).start('host','123456')).gameId;
  const players=five.created.filter(([path])=>path.includes('/matches/')).map(([,value])=>value.players);
  assert.equal(players.filter(match=>match.length===3).length,1);
- assert.equal(five.created.some(([path])=>path.startsWith('promptdGameplay/')),false);
+ assert.equal(five.created.some(([path])=>path.startsWith('promptdGameplay/')),true);
  assert.ok(fiveId);
 });
 

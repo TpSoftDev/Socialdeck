@@ -20,13 +20,13 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(screen(12));
       expect(find.text('12'), findsOneWidget);
-      await tester.ensureVisible(find.text('Back'));
-      await tester.tap(find.text('Back'));
+      await tester.ensureVisible(find.text('Change Card'));
+      await tester.tap(find.text('Change Card'));
       expect(returned, 1);
       await tester.pumpWidget(screen(5));
       expect(find.text('5'), findsOneWidget);
       await tester.pumpWidget(screen(0));
-      expect(find.text('Back'), findsNothing);
+      expect(find.text('Change Card'), findsNothing);
     });
   }
 }

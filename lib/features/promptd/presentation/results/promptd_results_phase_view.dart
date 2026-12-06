@@ -1,5 +1,6 @@
 /*-------------------- promptd_results_phase_view.dart ---------------------*/
-// The live result for one match. The rows are SDeckVotingResults.
+// Live finalized scores use the same point-results view as the frontend preview.
+// Earlier reveal frames retain the voting-results presentation.
 // The server display names the outcome. This screen does not.
 // A viewer who missed the ballot sees that on the bar, then the same rows.
 //
@@ -17,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:socialdeck/design_system/index.dart';
 
 import '../../domain/promptd_vote_models.dart';
+import 'promptd_point_results_view.dart';
 
 //------------------------ PromptdResultsPhaseView ---------------------------//
 class PromptdResultsPhaseView extends StatelessWidget {
@@ -46,6 +48,32 @@ class PromptdResultsPhaseView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (showFinalScores && display != null) {
+      return SafeArea(
+        child: PromptdPointResultsView(
+          subtitle: _missed ? "You didn't vote" : 'Round ${scenario.roundNumber}',
+          entries: [
+            for (var i = 0; i < scenario.submissions.length; i++)
+              PromptdPointEntry(
+                playerName: scenario.submissions[i].playerId == viewerId && viewerId != null
+                    ? 'You'
+                    : scenario.submissions[i].playerName ?? '#${scenario.submissions[i].rank}',
+                points: results.forSubmission(scenario.submissions[i].id)?.points ?? 0,
+                tone: i.isEven ? PromptdPointTone.tangerine : PromptdPointTone.mintGreen,
+                cardOnLeft: i.isEven,
+                cardImagePath: scenario.submissions[i].imagePath,
+                announcement: _outcomeLabel(display!.winnerIds.contains(scenario.submissions[i].playerId)),
+              ),
+            if (viewerId != null && !scenario.submissions.any((s) => s.playerId == viewerId))
+              PromptdPointEntry(
+                playerName: 'You',
+                points: results.playerScoreChange,
+                layout: PromptdPointLayout.compact,
+              ),
+          ],
+        ),
+      );
+    }
     final revealed = display != null && (showFinalScores || showKillReveal);
 
     final winnerIndex = _winnerIndex();

@@ -39,3 +39,19 @@ test('failed generation reports failure without publishing placeholders',async()
  assert.ok(f.writes.some(([p,v])=>p==='promptdGames/g'&&v.promptPreparationStatus==='failed'));
  assert.equal(f.rows[0].value.promptId,'');
 });
+
+test('host transfer and removing a member during generation do not reset ready rounds',async()=>{
+ const f=fixture();let calls=0;
+ f.party.memberIds=['host','b','c','d'];f.party.hostId='host';
+ const worker={read:async()=>f.job,prepareNext:async()=>{
+  calls++;
+  if(calls===1){f.party.hostId='b';f.party.memberIds=['b','c','d'];}
+  else assert.equal(f.rows[1].value.promptId,'Round 1 A');
+  f.job.ready.push({round:calls,prompts:[{id:`${calls}a`,text:`Round ${calls} A`},{id:`${calls}b`,text:`Round ${calls} B`}]});
+  if(calls===3)f.job.status='complete';
+ }};
+ await deliverGameplay(f.db,worker,'g');
+ assert.equal(calls,3);assert.equal(f.job.ready.length,3);
+ assert.equal(f.rows[1].value.promptId,'Round 1 A');
+ assert.deepEqual(f.writes.at(-1),['promptdRuntimeJobs/g',{status:'complete'}]);
+});

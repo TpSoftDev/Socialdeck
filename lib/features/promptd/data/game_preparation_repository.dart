@@ -4,6 +4,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'package:socialdeck/config/local_gameplay.dart';
 
+class GamePreparationException extends StateError {
+  GamePreparationException(this.code, String message) : super(message);
+  final String code;
+}
+
 // Callable adapter for Prompt'd gameplay endpoints: uses the local emulator
 // when SOCIALDECK_LOCAL_GAMEPLAY is enabled, and cloud Functions otherwise.
 class GamePreparationRepository {
@@ -55,7 +60,8 @@ class GamePreparationRepository {
     }
     final json = jsonDecode(response.body) as Map<String, dynamic>;
     if (json['error'] != null) {
-      throw StateError(
+      throw GamePreparationException(
+        (json['error'] as Map)['status'] as String? ?? 'UNKNOWN',
         (json['error'] as Map)['message'] as String? ??
             'Game preparation failed.',
       );

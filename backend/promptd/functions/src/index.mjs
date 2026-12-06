@@ -1,4 +1,5 @@
 import { GameplayPrompts } from './gameplay.mjs';
+import {preservePartyAiSetup} from './party-ai-snapshot.mjs';
 import { FastGameplayPromptProvider } from './fast-gameplay-provider.mjs';
 import { deliverGameplay, publishCurrentPrompts } from './gameplay-delivery.mjs';
 import { initializeApp, getApp } from 'firebase-admin/app';
@@ -111,6 +112,11 @@ async function localGameAction(request, method) {
   return gameplayAction(request, method);
 }
 export const startPromptdGame = onCall(options, request => gameplayAction(request, 'start'));
+export const preservePromptdPartySetup = onCall({...options, invoker:'public'}, request => safe(() => {
+  if (!request.data || Object.keys(request.data).some(key => key !== 'partyId'))
+    throw new HttpsError('invalid-argument', 'Only partyId is accepted.');
+  return preservePartyAiSetup(gameplayFirestore(), uidOf(request), request.data.partyId);
+}));
 export const getPromptdGamePreparation = onCall(options, request => localGameAction(request, 'status'));
 export const retryPromptdGamePreparation = onCall(options, request => localGameAction(request, 'retry'));
 export const closePromptdTutorial = onCall(options, request => {
