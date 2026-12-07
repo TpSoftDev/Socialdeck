@@ -261,7 +261,9 @@ class _PromptReveal extends StatelessWidget {
         ),
         const AspectRatio(
           aspectRatio: SelectingCardPhaseView._wideAspect,
-          child: SDeckVisualPlaceholder(),
+          child: SDeckVisualPlaceholder(
+            asset: SDeckPromptdAssets.promptReveal,
+          ),
         ),
       ],
     );
@@ -300,7 +302,9 @@ class _ChooseCard extends StatelessWidget {
             alignment: Alignment.center,
             clipBehavior: Clip.none,
             children: [
-              const SDeckVisualPlaceholder(),
+              const SDeckVisualPlaceholder(
+                asset: SDeckPromptdAssets.chooseCard,
+              ),
               _fade(
                 visible: showLiftedCard,
                 child: AnimatedScale(

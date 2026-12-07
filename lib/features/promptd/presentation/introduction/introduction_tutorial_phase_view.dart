@@ -166,9 +166,11 @@ class _TutorialBody extends StatelessWidget {
         children: [
           _fade(
             visible: showTutorial,
-            child: const AspectRatio(
+            child: AspectRatio(
               aspectRatio: 1,
-              child: SDeckVisualPlaceholder(),
+              child: SDeckVisualPlaceholder(
+                asset: SDeckPromptdAssets.tutorialFor(title),
+              ),
             ),
           ),
           const SizedBox(height: SDeckSpace.gap16),

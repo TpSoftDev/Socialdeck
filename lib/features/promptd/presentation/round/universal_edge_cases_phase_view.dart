@@ -124,7 +124,9 @@ class UniversalEdgeCasesPhaseView extends StatelessWidget {
                     ),
                     const AspectRatio(
                       aspectRatio: _wideAspect,
-                      child: SDeckVisualPlaceholder(),
+                      child: SDeckVisualPlaceholder(
+                        asset: SDeckPromptdAssets.promptReveal,
+                      ),
                     ),
                   ],
                 ),

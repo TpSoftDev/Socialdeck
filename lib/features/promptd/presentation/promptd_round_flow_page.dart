@@ -425,6 +425,7 @@ class _PromptdRoundFlowPageState extends State<PromptdRoundFlowPage> {
       PromptdScreenPhase.votingIntroduction => PromptdAnnouncementView(
         title: 'Voting Time!',
         message: 'Choose your favorite submission for each prompt.',
+        artwork: SDeckPromptdAssets.votingTime,
       ),
 
       PromptdScreenPhase.scenarioReveal => PromptdScenarioRevealView(

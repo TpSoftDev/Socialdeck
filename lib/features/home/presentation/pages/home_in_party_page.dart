@@ -80,6 +80,7 @@ class HomeInPartyPage extends StatelessWidget {
                       title: 'Your Party',
                       description: "Prompt'd",
                       background: SDeckVisualPlaceholder(
+                        asset: SDeckPartyAssets.yourParty,
                         borderRadius: BorderRadius.zero,
                       ),
                       onTap: null,

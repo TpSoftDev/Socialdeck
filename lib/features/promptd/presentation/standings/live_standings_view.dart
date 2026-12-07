@@ -1,7 +1,9 @@
+import 'dart:async';
+
 import '../announcement/promptd_announcement_view.dart';
 import '../conclusion/promptd_conclusion_view.dart';
-import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:socialdeck/design_system/index.dart';
 import 'package:socialdeck/shared/server_game_clock.dart';
 import '../../domain/promptd_standing.dart';
 import 'standings_mapper.dart';
@@ -62,9 +64,10 @@ class _LiveStandingsViewState extends State<LiveStandingsView> {
         body: SafeArea(
           child: Opacity(
             opacity: fadeIn < fadeOut ? fadeIn : fadeOut,
-            child: const PromptdAnnouncementView(
+            child: PromptdAnnouncementView(
               title: 'Game Over!',
               message: 'The final standings are in!',
+              artwork: SDeckPromptdAssets.gameOver,
             ),
           ),
         ),

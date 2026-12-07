@@ -82,7 +82,9 @@ class PromptdConclusionView extends StatelessWidget {
                     const SizedBox(height: SDeckSpace.gap16),
                     const AspectRatio(
                       aspectRatio: _placeholderAspect,
-                      child: SDeckVisualPlaceholder(),
+                      child: SDeckVisualPlaceholder(
+                        asset: SDeckPromptdAssets.conclusion,
+                      ),
                     ),
                     const SizedBox(height: SDeckSpace.gap16),
                     if (_isHost) ...[

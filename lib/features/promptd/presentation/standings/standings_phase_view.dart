@@ -92,7 +92,7 @@ class StandingsPhaseView extends StatelessWidget {
               duration: SDeckMotionDuration.normal,
               curve: SDeckMotionCurve.easeIn,
               child: SDeckVisualPlaceholder(
-                height: SDeckVisualPlaceholder.heightForGridRow(context),
+                asset: SDeckPromptdAssets.leaderboardFor(round),
               ),
             ),
           ),

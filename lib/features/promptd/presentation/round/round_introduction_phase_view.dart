@@ -87,7 +87,11 @@ class RoundIntroductionPhaseView extends StatelessWidget {
               _fade(
                 visible: showRound,
                 duration: fadeDuration,
-                child: _RoundAnnouncement(title: roundTitle, body: roundBody),
+                child: _RoundAnnouncement(
+                  title: roundTitle,
+                  body: roundBody,
+                  artwork: SDeckPromptdAssets.roundFor(roundTitle),
+                ),
               ),
               _fade(
                 visible: showOpponent,
@@ -95,6 +99,7 @@ class RoundIntroductionPhaseView extends StatelessWidget {
                 child: _OpponentAnnouncement(
                   lead: opponentLead,
                   name: opponentName,
+                  artwork: SDeckPromptdAssets.upAgainstFor(roundTitle),
                   showProfile: showOpponentProfile,
                   photoUrl: opponentPhotoUrl,
                   scale: opponentScale,
@@ -113,10 +118,15 @@ class RoundIntroductionPhaseView extends StatelessWidget {
 
 //----------------------------- _RoundAnnouncement ---------------------------//
 class _RoundAnnouncement extends StatelessWidget {
-  const _RoundAnnouncement({required this.title, required this.body});
+  const _RoundAnnouncement({
+    required this.title,
+    required this.body,
+    required this.artwork,
+  });
 
   final String title;
   final String body;
+  final SDeckThemedAsset artwork;
 
   @override
   Widget build(BuildContext context) {
@@ -143,7 +153,10 @@ class _RoundAnnouncement extends StatelessWidget {
           ),
         ),
         const SizedBox(height: SDeckSpace.gap16),
-        const AspectRatio(aspectRatio: 1, child: SDeckVisualPlaceholder()),
+        AspectRatio(
+          aspectRatio: 1,
+          child: SDeckVisualPlaceholder(asset: artwork),
+        ),
       ],
     );
   }
@@ -154,6 +167,7 @@ class _OpponentAnnouncement extends StatelessWidget {
   const _OpponentAnnouncement({
     required this.lead,
     required this.name,
+    required this.artwork,
     required this.showProfile,
     required this.photoUrl,
     required this.scale,
@@ -164,6 +178,7 @@ class _OpponentAnnouncement extends StatelessWidget {
 
   final String lead;
   final String name;
+  final SDeckThemedAsset artwork;
   final bool showProfile;
   final String? photoUrl;
   final double scale;
@@ -177,9 +192,9 @@ class _OpponentAnnouncement extends StatelessWidget {
 
     return Column(
       children: [
-        const AspectRatio(
+        AspectRatio(
           aspectRatio: RoundIntroductionPhaseView._wideAspect,
-          child: SDeckVisualPlaceholder(),
+          child: SDeckVisualPlaceholder(asset: artwork),
         ),
         const SizedBox(height: SDeckSpace.gap16),
         Padding(
@@ -214,9 +229,9 @@ class _OpponentAnnouncement extends StatelessWidget {
             ),
           )
         else
-          const AspectRatio(
+          AspectRatio(
             aspectRatio: RoundIntroductionPhaseView._wideAspect,
-            child: SDeckVisualPlaceholder(),
+            child: SDeckVisualPlaceholder(asset: artwork),
           ),
       ],
     );

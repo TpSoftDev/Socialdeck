@@ -1,6 +1,6 @@
 /*----------------------------- party_assets.dart ----------------------------*/
-// Party module LM/DM raster asset registry (33 Figma Polished artworks:
-// 31 LM/DM pairs + 2 shared LM&DM files).
+// Party module LM/DM raster asset registry (34 Figma Polished artworks:
+// 32 LM/DM pairs + 2 shared LM&DM files).
 //
 // Filename quirks documented across the four asset folders:
 //   - assets/Party/pickSevenCardsStaticLM.png & DM.png: no space before suffix.
@@ -46,6 +46,15 @@ class SDeckPartyAssets {
     '$_dir/Im Ready LM&DM.png',
     frameWidth: 1,
     frameHeight: 1,
+  );
+
+  // Your Party row. File is 1320×252. Characters sit on the right.
+  static const SDeckThemedAsset yourParty = SDeckThemedAsset(
+    light: '$_dir/Player_Or_Your_Party_LM.png',
+    dark: '$_dir/Player_Or_Your_Party_DM.png',
+    frameWidth: 370,
+    frameHeight: 84,
+    alignment: Alignment.centerRight,
   );
 
   //*************************** Card Pick — Lobby Large **********************//
@@ -279,12 +288,13 @@ class SDeckPartyAssets {
   );
 
   //*************************** Registry List ********************************//
-  /// All 33 Party artworks (31 LM/DM pairs + 2 shared LM&DM files) used by
+  /// All 34 Party artworks (32 LM/DM pairs + 2 shared LM&DM files) used by
   /// `test/design_system/themed_assets_test.dart` for disk & orphan checks.
   static const List<SDeckThemedAsset> all = <SDeckThemedAsset>[
     gameCode,
     pickSevenCards,
     imReady,
+    yourParty,
     singleDeckLarge,
     freeToChooseLarge,
     cameraRollLarge,

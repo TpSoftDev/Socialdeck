@@ -16,10 +16,14 @@ class PromptdAnnouncementView extends StatelessWidget {
     super.key,
     required this.title,
     required this.message,
+    this.artwork,
   });
 
   final String title;
   final String message;
+
+  /// Square announcement art. Null keeps the checker.
+  final SDeckThemedAsset? artwork;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +69,11 @@ class PromptdAnnouncementView extends StatelessWidget {
                     // Figma's 4×4 placeholder is 370. On a narrower phone it
                     // shrinks with the content width and stays square.
                     final double side = math.min(constraints.maxWidth, 370);
-                    return SDeckVisualPlaceholder(width: side, height: side);
+                    return SizedBox(
+                      width: side,
+                      height: side,
+                      child: SDeckVisualPlaceholder(asset: artwork),
+                    );
                   },
                 ),
               ],

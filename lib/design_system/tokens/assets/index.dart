@@ -7,5 +7,6 @@ export 'decks_assets.dart';
 export 'home_assets.dart';
 export 'onboarding_assets.dart';
 export 'party_assets.dart';
+export 'promptd_assets.dart';
 export 'social_assets.dart';
 export 'sdeck_themed_asset.dart';

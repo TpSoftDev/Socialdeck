@@ -62,8 +62,8 @@ void main() {
   });
 
   group('SDeckPartyAssets disk & pubspec integrity', () {
-    test('contains all 33 Party artworks and every declared path exists on disk', () {
-      expect(SDeckPartyAssets.all.length, equals(33));
+    test('contains all 34 Party artworks and every declared path exists on disk', () {
+      expect(SDeckPartyAssets.all.length, equals(34));
 
       final missing = <String>[];
       for (final asset in SDeckPartyAssets.all) {
@@ -125,6 +125,27 @@ void main() {
             'Orphaned PNG(s) found in assets/Party/ not referenced by '
             'SDeckPartyAssets.all or _partyNonRegistryAllowlist:\n'
             '${orphans.join('\n')}',
+      );
+    });
+  });
+
+  group('SDeckPromptdAssets disk integrity', () {
+    test('contains the wired Prompt\'d art and every declared path exists on disk', () {
+      expect(SDeckPromptdAssets.all.length, equals(23));
+
+      final missing = <String>[];
+      for (final asset in SDeckPromptdAssets.all) {
+        for (final path in asset.paths) {
+          if (!File(path).existsSync()) {
+            missing.add(path);
+          }
+        }
+      }
+
+      expect(
+        missing,
+        isEmpty,
+        reason: 'Missing Prompt\'d asset files on disk:\n${missing.join('\n')}',
       );
     });
   });

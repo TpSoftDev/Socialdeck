@@ -97,7 +97,9 @@ class IntroductionPhaseView extends StatelessWidget {
                 visible: showArtwork,
                 child: const AspectRatio(
                   aspectRatio: 1,
-                  child: SDeckVisualPlaceholder(),
+                  child: SDeckVisualPlaceholder(
+                    asset: SDeckPromptdAssets.opening,
+                  ),
                 ),
               ),
             ],

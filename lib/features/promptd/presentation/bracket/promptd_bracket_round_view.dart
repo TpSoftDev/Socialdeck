@@ -97,7 +97,10 @@ class PromptdBracketRoundView extends StatelessWidget {
           else if (_showBand)
             LayoutBuilder(
               builder: (BuildContext context, BoxConstraints constraints) {
-                return SDeckVisualPlaceholder(height: constraints.maxWidth / 2);
+                return SDeckVisualPlaceholder(
+                  asset: SDeckPromptdAssets.cardReveal,
+                  height: constraints.maxWidth / 2,
+                );
               },
             ),
         ],
@@ -120,7 +123,9 @@ class PromptdBracketRoundView extends StatelessWidget {
               left: 0,
               right: 0,
               height: bandHeight,
-              child: const SDeckVisualPlaceholder(),
+              child: const SDeckVisualPlaceholder(
+                asset: SDeckPromptdAssets.cardReveal,
+              ),
             ),
             Positioned(
               top: sheetTop,

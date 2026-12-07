@@ -187,6 +187,7 @@ class _PartyHomeControlsState extends ConsumerState<PartyHomeControls> {
             title: 'Your Party',
             description: "Prompt'd",
             background: const SDeckVisualPlaceholder(
+              asset: SDeckPartyAssets.yourParty,
               borderRadius: BorderRadius.zero,
             ),
             onTap: () => context.go('/home/party/${party.id}'),
