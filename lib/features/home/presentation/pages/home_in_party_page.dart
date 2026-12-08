@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:socialdeck/config/routes/constants/route_constants.dart';
 import 'package:socialdeck/design_system/index.dart';
+import 'package:socialdeck/features/profile/providers/profile_data_provider.dart';
 
 import 'package:socialdeck/features/home/presentation/dialogs/home_party_flow_dialogs.dart';
 
@@ -86,18 +88,40 @@ class HomeInPartyPage extends StatelessWidget {
                       onTap: null,
                     ),
                     const SizedBox(height: SDeckSpace.gap8),
-                    SDeckCarouselCard(
-                      title: "What's New?",
-                      description:
-                          "Here's an update on what's going on...",
-                      totalSegments: 3,
-                      currentIndex: 0,
-                      background: const SDeckVisualPlaceholder(
-                        asset: SDeckHomeAssets.whatsNew,
-                        borderRadius: BorderRadius.zero,
-                      ),
-                      onPrevious: () {},
-                      onNext: () {},
+                    Consumer(
+                      builder: (BuildContext context, WidgetRef ref, _) {
+                        final String? name =
+                            ref
+                                .watch(profileDataProvider)
+                                .asData
+                                ?.value
+                                .username
+                                .trim();
+                        final String title =
+                            name == null ||
+                                    name.isEmpty ||
+                                    name == 'Unknown User'
+                                ? 'Welcome!'
+                                : 'Welcome, $name!';
+                        return SDeckCarouselCard(
+                          // title: "What's New?",
+                          title: title,
+                          // Kept for the What's New carousel.
+                          description:
+                              "Here's an update on what's going on...",
+                          showDescription: false,
+                          showArrows: false,
+                          showIndicator: false,
+                          totalSegments: 3,
+                          currentIndex: 0,
+                          background: const SDeckVisualPlaceholder(
+                            asset: SDeckHomeAssets.whatsNew,
+                            borderRadius: BorderRadius.zero,
+                          ),
+                          onPrevious: () {},
+                          onNext: () {},
+                        );
+                      },
                     ),
                     const SizedBox(height: SDeckSpace.gap8),
                     SDeckSelectionTargetCard(

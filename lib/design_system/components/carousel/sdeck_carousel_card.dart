@@ -63,6 +63,15 @@ class SDeckCarouselCard extends StatelessWidget {
   /// Called when the user taps the right chevron.
   final VoidCallback? onNext;
 
+  /// Side chevrons. Off keeps the callbacks; the arrows are just not drawn.
+  final bool showArrows;
+
+  /// Page dots under the description. Off keeps [totalSegments].
+  final bool showIndicator;
+
+  /// Caption under the title. Off keeps [description] for a later carousel.
+  final bool showDescription;
+
   //------------------------------- Constructor ----------------------------//
   const SDeckCarouselCard({
     super.key,
@@ -75,6 +84,9 @@ class SDeckCarouselCard extends StatelessWidget {
     this.height,
     this.onPrevious,
     this.onNext,
+    this.showArrows = true,
+    this.showIndicator = true,
+    this.showDescription = true,
   }) : assert(totalSegments >= 1, 'totalSegments must be at least 1');
 
   //*************************** Build Method *******************************//
@@ -121,7 +133,7 @@ class SDeckCarouselCard extends StatelessWidget {
             else
               _buildBackground(context),
             _buildContent(context),
-            _buildArrows(context),
+            if (showArrows) _buildArrows(context),
           ],
         ),
       ),
@@ -190,25 +202,29 @@ class SDeckCarouselCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const SizedBox(height: SDeckSpace.gap4),
-                SizedBox(
-                  width: double.infinity,
-                  child: Text(
-                    description,
-                    style: textTheme.caption.copyWith(
-                      color: context.component.carouselDescriptionText,
+                if (showDescription) ...<Widget>[
+                  const SizedBox(height: SDeckSpace.gap4),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      description,
+                      style: textTheme.caption.copyWith(
+                        color: context.component.carouselDescriptionText,
+                      ),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
                   ),
-                ),
+                ],
               ],
             ),
-            const SizedBox(height: SDeckSpace.gap8), // Figma: Space/Gap/gap8
-            SDeckPaginationIndicator(
-              totalSegments: totalSegments,
-              currentIndex: currentIndex,
-            ),
+            if (showIndicator) ...<Widget>[
+              const SizedBox(height: SDeckSpace.gap8), // Figma: Space/Gap/gap8
+              SDeckPaginationIndicator(
+                totalSegments: totalSegments,
+                currentIndex: currentIndex,
+              ),
+            ],
           ],
         ),
       ),

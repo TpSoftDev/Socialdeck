@@ -8,6 +8,7 @@ import 'package:socialdeck/design_system/index.dart';
 import 'package:socialdeck/features/home/presentation/dialogs/home_party_flow_dialogs.dart';
 import 'package:socialdeck/features/home/providers/home_tutorial_provider.dart';
 import 'package:socialdeck/features/party/presentation/party_home_controls.dart';
+import 'package:socialdeck/features/profile/providers/profile_data_provider.dart';
 import 'package:socialdeck/shared/providers/auth_state_provider.dart';
 
 //--------------------------- _HomeTopToastPayload ---------------------------//
@@ -134,6 +135,17 @@ class _HomePageState extends ConsumerState<HomePage>
 
   bool get _tutorialOverlayActive =>
       _tutorialLifecycle != _HomeTutorialLifecycle.dismissed;
+
+  /// Placeholder title until the What's New carousel ships. Falls back
+  /// while the profile name is still loading.
+  String get _welcomeTitle {
+    final String? name =
+        ref.watch(profileDataProvider).asData?.value.username.trim();
+    if (name == null || name.isEmpty || name == 'Unknown User') {
+      return 'Welcome!';
+    }
+    return 'Welcome, $name!';
+  }
 
   void _onReturnToGameTap(BuildContext context) {
     context.push(AppPaths.homeInParty);
@@ -431,9 +443,13 @@ class _HomePageState extends ConsumerState<HomePage>
                                     part: PartyHomeControlsPart.partyCard,
                                   ),
                                   SDeckCarouselCard(
-                                      title: "What's New?",
+                                      title: _welcomeTitle,
+                                      // Kept for the What's New carousel.
                                       description:
                                           "Here's an update on what's going on...",
+                                      showDescription: false,
+                                      showArrows: false,
+                                      showIndicator: false,
                                       totalSegments: 3,
                                       currentIndex: 0,
                                       background: const SDeckVisualPlaceholder(
