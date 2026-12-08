@@ -25,8 +25,10 @@ enum PromptdPointTone {
   plain,
 }
 
-/// Featured bands fill the leftover height. Compact bands keep their
-/// own height and sit wherever they are in [PromptdPointResultsView.entries].
+/// Featured bands share the height under the top bar. Compact bands keep
+/// their design height. Both sit where they are in
+/// [PromptdPointResultsView.entries], and both scale down when the
+/// screen is too small for that design size.
 enum PromptdPointLayout { featured, compact }
 
 //------------------------------ PromptdPointEntry ---------------------------//
