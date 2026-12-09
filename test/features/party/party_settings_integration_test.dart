@@ -334,7 +334,7 @@ void main() {
         initial: fixtures.lobby().copyWith(clearGame: true),
       );
       expect(find.text('Game Library'), findsOneWidget);
-      await tester.tap(find.text('2-8'));
+      await tester.tap(find.text('4-8'));
       await tester.pumpAndSettle();
       expect(find.text('Custom AI'), findsOneWidget);
       await tester.tap(find.text('Normal'));

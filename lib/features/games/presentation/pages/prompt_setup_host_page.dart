@@ -262,7 +262,7 @@ class _PromptGameTarget extends StatelessWidget {
                             children: [
                               _GameInfoStat(
                                 iconPath: SDeckIcon.player,
-                                label: '2-8',
+                                label: '4-8',
                                 color: infoColor,
                               ),
                               const SizedBox(width: SDeckSpace.gap8),

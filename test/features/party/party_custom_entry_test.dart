@@ -227,7 +227,7 @@ void main() {
           );
           await tester.tap(find.byKey(const ValueKey('party-settings')));
           await tester.pumpAndSettle();
-          await tester.tap(find.text('2-8'));
+          await tester.tap(find.text('4-8'));
           await tester.pumpAndSettle();
           if (loseHost) {
             updates.add(initial.copyWith(hostId: 'other'));
