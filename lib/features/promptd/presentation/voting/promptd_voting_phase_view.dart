@@ -25,6 +25,8 @@ class PromptdVotingPhaseView extends StatelessWidget {
     required this.remainingSeconds,
     this.selectedSubmissionId,
     this.voteCounts = const {},
+    this.voterIds = const {},
+    this.profileFor,
     this.revealVotes = false,
     this.votingLocked = false,
     this.currentPlayerId,
@@ -37,6 +39,13 @@ class PromptdVotingPhaseView extends StatelessWidget {
   final int remainingSeconds;
   final String? selectedSubmissionId;
   final Map<String, int> voteCounts;
+
+  /// Voter ids for each submission, in reveal order. Used with [profileFor].
+  final Map<String, List<String>> voterIds;
+
+  /// Builds a player's saved profile photo. Null keeps the checker.
+  final Widget Function(String uid)? profileFor;
+
   final bool revealVotes;
   final bool votingLocked;
   final String? currentPlayerId;
@@ -105,6 +114,7 @@ class PromptdVotingPhaseView extends StatelessWidget {
         currentPlayerId != null && submission.playerId == currentPlayerId;
 
     final count = voteCounts[submission.id] ?? 0;
+    final List<Widget> avatars = _avatars(submission, count, isYou, selected);
 
     return GestureDetector(
       key: ValueKey(submission.id),
@@ -137,13 +147,34 @@ class PromptdVotingPhaseView extends StatelessWidget {
                 ? 'Selected'
                 : null,
         imagePath: submission.imagePath,
+        voterAvatars: avatars,
         voters:
-            revealVotes
+            avatars.isNotEmpty
+                ? const []
+                : revealVotes
                 ? List.filled(count, const SDeckVoteTargetVoter())
                 : selected || isYou
                 ? const [SDeckVoteTargetVoter()]
                 : const [],
       ),
     );
+  }
+
+  List<Widget> _avatars(
+    PromptdSubmission submission,
+    int count,
+    bool isYou,
+    bool selected,
+  ) {
+    final Widget Function(String uid)? build = profileFor;
+    if (build == null) return const [];
+    if (revealVotes) {
+      final List<String> ids = voterIds[submission.id] ?? const <String>[];
+      return [for (final String id in ids.take(count)) build(id)];
+    }
+    if ((selected || isYou) && currentPlayerId != null) {
+      return [build(currentPlayerId!)];
+    }
+    return const [];
   }
 }

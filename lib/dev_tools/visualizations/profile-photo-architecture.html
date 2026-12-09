@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Profile photo architecture</title>
+  <style>
+    :root {
+      --ink: #1c1915;
+      --muted: #5c564e;
+      --line: #d9d3c8;
+      --paper: #f7f4ee;
+      --card: #fffdf9;
+      --photo: #1f7a4d;
+      --photo-bg: #e7f5ec;
+      --checker: #9a6b12;
+      --checker-bg: #fbf3dc;
+      --none: #5c564e;
+      --none-bg: #f1eee8;
+      --remove: #a32020;
+      --remove-bg: #fdecec;
+      --propose: #1d4e89;
+      --propose-bg: #e8f1fb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.45 "Segoe UI", system-ui, sans-serif;
+    }
+    main {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    h1 { font-size: 28px; font-weight: 650; margin: 0 0 6px; }
+    h2 { font-size: 18px; font-weight: 650; margin: 28px 0 10px; }
+    p.lead { margin: 0 0 18px; color: var(--muted); }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0 0 8px;
+    }
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .tag i {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    .photo { color: var(--photo); background: var(--photo-bg); }
+    .checker { color: var(--checker); background: var(--checker-bg); }
+    .none { color: var(--none); background: var(--none-bg); border-color: var(--line); }
+    .remove { color: var(--remove); background: var(--remove-bg); }
+    .propose { color: var(--propose); background: var(--propose-bg); }
+    .flow {
+      display: grid;
+      gap: 10px;
+    }
+    .box {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .box h3 { margin: 0 0 6px; font-size: 16px; }
+    .box p, .box li { margin: 0; color: var(--muted); font-size: 14px; }
+    .box ul { margin: 8px 0 0; padding-left: 18px; }
+    .arrow {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      letter-spacing: 0.04em;
+    }
+    .split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 640px) {
+      .split { grid-template-columns: 1fr; }
+    }
+    .site {
+      border-left: 4px solid var(--line);
+      padding: 8px 0 8px 12px;
+      margin: 0;
+    }
+    .site + .site { margin-top: 8px; }
+    .site.photo { border-color: var(--photo); background: transparent; }
+    .site.checker { border-color: var(--checker); background: transparent; }
+    .site.none { border-color: #b7b1a6; background: transparent; }
+    .site strong { display: block; color: var(--ink); font-size: 15px; }
+    .site span { color: var(--muted); font-size: 13px; }
+    .remove-box {
+      border: 1px solid #e7b4b4;
+      background: var(--remove-bg);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .remove-box h3 { margin: 0 0 6px; color: var(--remove); font-size: 16px; }
+    .remove-box p, .remove-box li { margin: 0; font-size: 14px; }
+    .remove-box ul { margin: 8px 0 0; padding-left: 18px; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Profile photo architecture</h1>
+    <p class="lead">How a saved face moves from the user document to the screen today, and the one change that replaces the extra widget.</p>
+
+    <div class="legend" aria-label="Color key">
+      <span class="tag photo"><i></i>Real photo is passed</span>
+      <span class="tag checker"><i></i>Checker is what shows</span>
+      <span class="tag none"><i></i>Nothing is passed</span>
+      <span class="tag remove"><i></i>Delete this path</span>
+      <span class="tag propose"><i></i>Proposed, not built</span>
+    </div>
+
+    <h2>1. Data layer</h2>
+    <div class="flow">
+      <section class="box">
+        <h3>Firestore <code>users/{uid}</code></h3>
+        <p>Written when someone saves a profile photo, including after onboarding.</p>
+        <ul>
+          <li><code>photoUrl</code></li>
+          <li><code>scale</code></li>
+          <li><code>panX</code></li>
+          <li><code>panY</code></li>
+          <li><code>rotation</code></li>
+        </ul>
+      </section>
+      <div class="arrow">read by</div>
+      <div class="split">
+        <section class="box">
+          <h3><code>profileDataProvider</code></h3>
+          <p>Signed-in user only. Profile page already watches this for the large card. It now delegates to the family provider and includes rotation.</p>
+        </section>
+        <section class="box">
+          <h3><code>userProfileProvider(uid)</code></h3>
+          <p>Any player. Returns null when the document is missing or the read fails, so a missing photo stays a checker.</p>
+        </section>
+      </div>
+    </div>
+
+    <h2>2. Design system component</h2>
+    <div class="split">
+      <section class="box">
+        <h3><code>SDeckProfileCardPlaceholder</code> today</h3>
+        <p>Draws the photo only when the caller already has the fields. No user id. Empty <code>photoUrl</code> draws the checker.</p>
+        <ul>
+          <li><code>variant</code> fixed or responsive</li>
+          <li><code>size</code> for the fixed variant</li>
+          <li><code>photoUrl</code>, <code>scale</code>, <code>panX</code>, <code>panY</code>, <code>rotation</code></li>
+        </ul>
+      </section>
+      <section class="box" style="border-color:#b9d0ea; background:var(--propose-bg);">
+        <h3>Proposed extension</h3>
+        <p>Optional user id. When set, the component watches <code>userProfileProvider</code> and fills the same crop fields. No id keeps today’s behavior. No saved photo still draws the checker.</p>
+      </section>
+    </div>
+    <p class="lead" style="margin-top:10px;">The placeholder stays a plain widget unless an id is passed, so existing call sites that only hand in a URL do not need a provider.</p>
+
+    <h2>3. Call sites</h2>
+
+    <h3 style="font-size:15px; margin:16px 0 6px;">Top bars — 8 screens</h3>
+    <div class="site photo">
+      <strong>Home, in-party Home, Profile, Decks, Social, Inbox, Find Friends, Store</strong>
+      <span>Each passes <code>UserProfilePhoto()</code> for the signed-in user. Real photo, through the widget that should be deleted. The bar’s own fallback, if nothing is passed, is an empty placeholder.</span>
+    </div>
+
+    <h3 style="font-size:15px; margin:16px 0 6px;">Lobby</h3>
+    <div class="site photo">
+      <strong>Seats — <code>invite_sheet_page.dart</code></strong>
+      <span><code>UserProfileFace(uid)</code> on the waving card when the seat has an id. Real photo. A preview seat with no id passes nothing, so the face stays the warm empty color.</span>
+    </div>
+    <div class="site photo">
+      <strong>Profile sheet from the live lobby — <code>party_lobby_page.dart</code></strong>
+      <span>Passes <code>UserProfilePhoto</code> at 192px. Real photo, through the widget to delete.</span>
+    </div>
+    <div class="site checker">
+      <strong>Profile sheet with no avatar</strong>
+      <span>Default inside <code>sdeck_profile_bottom_sheet.dart</code> is a fixed 192 checker. The invite sheet’s own preview sheets hit this.</span>
+    </div>
+
+    <h3 style="font-size:15px; margin:16px 0 6px;">Prompt'd</h3>
+    <div class="site photo">
+      <strong>Round intro</strong>
+      <span>Play page looks up the first other player and passes <code>photoUrl</code> plus the crop into the placeholder. Real photo for that one person. No opponent passes a null URL, which draws the checker.</span>
+    </div>
+    <div class="site photo">
+      <strong>Standings</strong>
+      <span>Play page copies the saved fields onto each standing. The leaderboard container passes the full crop into the placeholder.</span>
+    </div>
+    <div class="site photo">
+      <strong>Point results and vote chips</strong>
+      <span>Live game passes <code>UserProfilePhoto</code> per player id. If that builder is absent, point results pass <code>photoUrl</code> only, and vote targets pass an empty voter, which is the checker.</span>
+    </div>
+
+    <h3 style="font-size:15px; margin:16px 0 6px;">Friends</h3>
+    <div class="site photo">
+      <strong>Social grid and the lobby invite row</strong>
+      <span>Override the default with <code>UserProfilePhoto(uid)</code>. Real photo, through the widget to delete.</span>
+    </div>
+    <div class="site checker">
+      <strong>Friend block, friend list, friend sheet defaults</strong>
+      <span>No photo fields. Friend block is a responsive checker. Friend list is a fixed 48 checker. The sheet uses the block default when an entry has no <code>profile</code>. Find Friends sample names and the Ready tutorial row use these defaults.</span>
+    </div>
+
+    <h3 style="font-size:15px; margin:16px 0 6px;">Character poses</h3>
+    <div class="site photo">
+      <strong>Signed-in Wave and Wave Right in the dev gallery, and the lobby seat</strong>
+      <span><code>UserProfileFace</code>, not the placeholder. Real photo, cropped for the card face. Same file to delete.</span>
+    </div>
+    <div class="site none">
+      <strong>Blank Wave pose in the gallery</strong>
+      <span>No image is passed. The face stays the warm empty color.</span>
+    </div>
+
+    <h3 style="font-size:15px; margin:16px 0 6px;">Login and onboarding — not this component</h3>
+    <div class="site photo">
+      <strong>Profile page large card</strong>
+      <span><code>SDeckPlayingCard</code> plus <code>profileDataProvider</code>. Real photo. Rotation is not passed.</span>
+    </div>
+    <div class="site photo">
+      <strong>Login password, confirm profile, load into menu</strong>
+      <span>Their own image stack. Real photo when the login profile has a URL, otherwise a checker. Crop is not applied.</span>
+    </div>
+    <div class="site checker">
+      <strong>Onboarding editor</strong>
+      <span>Local file or the checker while the photo is being chosen. Not a read of the saved user document.</span>
+    </div>
+
+    <h2>4. Path to remove</h2>
+    <section class="remove-box">
+      <h3>Delete <code>lib/features/profile/presentation/widgets/user_profile_photo.dart</code></h3>
+      <p>This file is the extra hop. <code>UserProfilePhoto</code> reads the provider, then forwards the fields into <code>SDeckProfileCardPlaceholder</code>. <code>UserProfileFace</code> does the same read for a pose. After the placeholder can take a user id, these call sites should use that component and this file goes away.</p>
+      <ul>
+        <li>All 8 top bars</li>
+        <li>Lobby profile sheet and invite-row friends</li>
+        <li>Social friend grid</li>
+        <li>Prompt'd <code>_profileAvatar</code> for votes and point results</li>
+        <li>Lobby seat and character gallery, which use <code>UserProfileFace</code></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

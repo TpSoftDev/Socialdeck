@@ -7,6 +7,10 @@ class PromptdStanding {
     required this.points,
     required this.rank,
     this.photoUrl,
+    this.scale = 1,
+    this.panX = 0,
+    this.panY = 0,
+    this.rotation = 0,
   }) {
     if (playerId.trim().isEmpty) {
       throw ArgumentError.value(playerId, 'playerId', 'Must identify a player');
@@ -21,4 +25,8 @@ class PromptdStanding {
   final int points;
   final int rank;
   final String? photoUrl;
+  final double scale;
+  final double panX;
+  final double panY;
+  final double rotation;
 }

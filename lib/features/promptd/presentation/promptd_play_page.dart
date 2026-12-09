@@ -29,6 +29,9 @@ import 'package:socialdeck/features/promptd/presentation/ready/promptd_start_seq
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:socialdeck/features/promptd/domain/promptd_standing.dart';
+import 'package:socialdeck/features/profile/domain/profile_data_state.dart';
+import 'package:socialdeck/features/profile/providers/profile_data_provider.dart';
 import 'package:socialdeck/design_system/index.dart';
 import 'package:socialdeck/features/party/domain/party_models.dart';
 import 'package:socialdeck/features/party/providers/party_providers.dart';
@@ -286,7 +289,7 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
           if(mounted) setState(()=>_voteCloseMatch=null);
         }());
       }
-      return LiveStandingsView(standings:game.standings,startedAt:game.standingsStartedAt!,
+      return LiveStandingsView(standings:_withPhotos(game.standings),startedAt:game.standingsStartedAt!,
         round:game.currentRound,isFinal:game.currentRound==game.roundAmount,
         isHost: ref.watch(partyByIdProvider(game.partyId)).asData?.value?.hostId == uid,
         busy: _finishingGame,
@@ -373,6 +376,7 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
       }
       return PromptdRoundFlowPage(
         key: ValueKey('vote-${game.currentRound}-$index'),
+        profileFor: _profileAvatar,
         presentationStartedAt: (game.voteOpensAt ?? game.voteEndsAt)?.subtract(Duration(seconds: game.voteRevealSeconds)),
         revealWindowSeconds: game.voteOpensAt == null ? 0 : game.voteRevealSeconds,
         votingDurationSeconds: game.actionSeconds ?? 15,
@@ -461,6 +465,11 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
         roundTitle: 'Round ${game?.currentRound ?? 1}',
         roundBody: _roundBody(game?.currentRound ?? 1, game?.roundAmount),
         opponentName: _opponents(game, uid),
+        opponentPhotoUrl: _opponentProfile(game, uid)?.photoUrl,
+        opponentScale: _opponentProfile(game, uid)?.scale ?? 1,
+        opponentPanX: _opponentProfile(game, uid)?.panX ?? 0,
+        opponentPanY: _opponentProfile(game, uid)?.panY ?? 0,
+        opponentRotation: _opponentProfile(game, uid)?.rotation ?? 0,
         showOpponentProfile: true,
         fadeDuration: const Duration(milliseconds: 500),
       ),
@@ -491,6 +500,55 @@ class _PromptdPlayPageState extends ConsumerState<PromptdPlayPage> {
       backgroundColor: context.semantic.surface,
       body: SafeArea(child: body),
     );
+  }
+
+  Widget _profileAvatar(String id) {
+    return SDeckProfileCardPlaceholder(
+      userId: id,
+      variant: SDeckProfileCardVariant.responsive,
+    );
+  }
+
+  List<PromptdStanding> _withPhotos(List<PromptdStanding> standings) {
+    return [
+      for (final PromptdStanding standing in standings)
+        _standingWithPhoto(standing, _savedProfile(standing.playerId)),
+    ];
+  }
+
+  PromptdStanding _standingWithPhoto(
+    PromptdStanding standing,
+    ProfileDataState? profile,
+  ) {
+    return PromptdStanding(
+      playerId: standing.playerId,
+      playerName: standing.playerName,
+      points: standing.points,
+      rank: standing.rank,
+      photoUrl: profile?.photoUrl,
+      scale: profile?.scale ?? 1,
+      panX: profile?.panX ?? 0,
+      panY: profile?.panY ?? 0,
+      rotation: profile?.rotation ?? 0,
+    );
+  }
+
+  ProfileDataState? _opponentProfile(PromptdGameState? game, String? uid) {
+    final String? id = _opponentId(game, uid);
+    if (id == null) return null;
+    return _savedProfile(id);
+  }
+
+  String? _opponentId(PromptdGameState? game, String? uid) {
+    if (game == null || uid == null) return null;
+    for (final slot in game.mine.slots) {
+      if (slot.playerId != uid) return slot.playerId;
+    }
+    return null;
+  }
+
+  ProfileDataState? _savedProfile(String id) {
+    return ref.watch(userProfileProvider(id)).asData?.value;
   }
 
   String _opponents(PromptdGameState? game, String? uid) {

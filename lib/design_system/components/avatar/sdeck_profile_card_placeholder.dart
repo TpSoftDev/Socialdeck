@@ -20,9 +20,17 @@
 //     variant: SDeckProfileCardVariant.fixed,
 //     size: 48,
 //   )
+//   SDeckProfileCardPlaceholder(signedInUser: true)
+//   SDeckProfileCardPlaceholder(userId: member.uid, variant: responsive)
+//
+// userId and signedInUser read the provider layer. They do not query
+// Firestore themselves. A missing photo still draws the checker.
 /*--------------------------------------------------------------------------*/
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:socialdeck/features/profile/domain/profile_data_state.dart';
+import 'package:socialdeck/features/profile/providers/profile_data_provider.dart';
 import '../../tokens/index.dart';
 import '../placeholders/sdeck_visual_placeholder.dart';
 import 'profile_card_enums.dart';
@@ -49,6 +57,12 @@ class SDeckProfileCardPlaceholder extends StatelessWidget {
   final double panY;
   final double rotation;
 
+  /// Another player's id. Watches userProfileProvider for that document.
+  final String? userId;
+
+  /// Signed-in user. Watches profileDataProvider. Ignored when [userId] is set.
+  final bool signedInUser;
+
   //------------------------------- Constructor -------------------------------//
   const SDeckProfileCardPlaceholder({
     super.key,
@@ -59,11 +73,21 @@ class SDeckProfileCardPlaceholder extends StatelessWidget {
     this.panX = 0.0,
     this.panY = 0.0,
     this.rotation = 0.0,
+    this.userId,
+    this.signedInUser = false,
   });
 
   //*************************** Build Method **********************************//
   @override
   Widget build(BuildContext context) {
+    if (userId != null || signedInUser) {
+      return _ProfileCardFromProvider(
+        userId: userId,
+        signedInUser: signedInUser && userId == null,
+        variant: variant,
+        size: size,
+      );
+    }
     return switch (variant) {
       SDeckProfileCardVariant.fixed => _buildFixed(),
       SDeckProfileCardVariant.responsive => _buildResponsive(),
@@ -149,6 +173,55 @@ class SDeckProfileCardPlaceholder extends StatelessWidget {
           errorBuilder: (_, __, ___) => const SizedBox.shrink(),
         ),
       ),
+    );
+  }
+}
+
+//------------------------------- Provider read -----------------------------//
+/// Loads one user document through the profile providers, then paints the
+/// same card with no user id so the draw path stays the checker fallback.
+class _ProfileCardFromProvider extends ConsumerWidget {
+  const _ProfileCardFromProvider({
+    required this.userId,
+    required this.signedInUser,
+    required this.variant,
+    required this.size,
+  });
+
+  final String? userId;
+  final bool signedInUser;
+  final SDeckProfileCardVariant variant;
+  final double size;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (signedInUser) {
+      final AsyncValue<ProfileDataState> profile = ref.watch(profileDataProvider);
+      return profile.when(
+        data: _card,
+        loading: () => _card(null),
+        error: (_, _) => _card(null),
+      );
+    }
+    final AsyncValue<ProfileDataState?> profile = ref.watch(
+      userProfileProvider(userId!),
+    );
+    return profile.when(
+      data: _card,
+      loading: () => _card(null),
+      error: (_, _) => _card(null),
+    );
+  }
+
+  Widget _card(ProfileDataState? data) {
+    return SDeckProfileCardPlaceholder(
+      variant: variant,
+      size: size,
+      photoUrl: data?.photoUrl,
+      scale: data?.scale ?? 1,
+      panX: data?.panX ?? 0,
+      panY: data?.panY ?? 0,
+      rotation: data?.rotation ?? 0,
     );
   }
 }

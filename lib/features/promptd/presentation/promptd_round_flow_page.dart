@@ -27,6 +27,7 @@ class PromptdRoundFlowPage extends StatefulWidget {
     this.roundAmount,
     this.onVoteSelected,
     this.onRoundFinished,
+    this.profileFor,
   });
 
   final PromptdScenario scenario;
@@ -54,6 +55,9 @@ class PromptdRoundFlowPage extends StatefulWidget {
 
   final ValueChanged<String>? onVoteSelected;
   final VoidCallback? onRoundFinished;
+
+  /// Builds a player's saved profile photo for vote chips and result faces.
+  final Widget Function(String uid)? profileFor;
 
   // Builds the reveal sequence so the number of card stages matches
   // the match size: 2 for a pair, 3 for a throuple.
@@ -440,6 +444,7 @@ class _PromptdRoundFlowPageState extends State<PromptdRoundFlowPage> {
         selectedSubmissionId: _selectedSubmissionId,
         currentPlayerId: widget.currentPlayerId,
         votingLocked: _paused,
+        profileFor: widget.profileFor,
         onVoteSelected: _selectVote,
         onPause: _togglePause,
       ),
@@ -452,6 +457,11 @@ class _PromptdRoundFlowPageState extends State<PromptdRoundFlowPage> {
         votingLocked: true,
         revealVotes: true,
         voteCounts: _revealedVoteCounts,
+        voterIds: {
+          for (final entry in widget.results.entries)
+            entry.submissionId: entry.voterIds,
+        },
+        profileFor: widget.profileFor,
         onPause: _togglePause,
       ),
 
@@ -463,6 +473,7 @@ class _PromptdRoundFlowPageState extends State<PromptdRoundFlowPage> {
         showVoteMarkers: true,
         showFinalScores: _showScores,
         showKillReveal: _showKillReveal,
+        profileFor: widget.profileFor,
         onContinue: widget.onRoundFinished,
       ),
     };

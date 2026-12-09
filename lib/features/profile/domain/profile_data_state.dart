@@ -27,6 +27,9 @@ class ProfileDataState {
   /// Vertical pan offset from profile adjustment (0.0 = centered)
   final double panY;
 
+  /// Rotation in radians saved with the profile photo. 0 means upright.
+  final double rotation;
+
   //------------------------------- Constructor -----------------------------//
   const ProfileDataState({
     required this.username,
@@ -34,7 +37,20 @@ class ProfileDataState {
     this.scale = 1.0,
     this.panX = 0.0,
     this.panY = 0.0,
+    this.rotation = 0.0,
   });
+
+  /// Reads the profile fields stored on a `users/{uid}` document.
+  factory ProfileDataState.fromMap(Map<String, dynamic> map) {
+    return ProfileDataState(
+      username: map['username'] as String? ?? 'Unknown User',
+      photoUrl: map['photoUrl'] as String?,
+      scale: (map['scale'] as num?)?.toDouble() ?? 1.0,
+      panX: (map['panX'] as num?)?.toDouble() ?? 0.0,
+      panY: (map['panY'] as num?)?.toDouble() ?? 0.0,
+      rotation: (map['rotation'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
 
   /// Returns a copy of this state with the given fields updated.
   ProfileDataState copyWith({
@@ -43,6 +59,7 @@ class ProfileDataState {
     double? scale,
     double? panX,
     double? panY,
+    double? rotation,
   }) {
     return ProfileDataState(
       username: username ?? this.username,
@@ -50,6 +67,7 @@ class ProfileDataState {
       scale: scale ?? this.scale,
       panX: panX ?? this.panX,
       panY: panY ?? this.panY,
+      rotation: rotation ?? this.rotation,
     );
   }
 
@@ -62,8 +80,9 @@ class ProfileDataState {
           photoUrl == other.photoUrl &&
           scale == other.scale &&
           panX == other.panX &&
-          panY == other.panY;
+          panY == other.panY &&
+          rotation == other.rotation;
 
   @override
-  int get hashCode => Object.hash(username, photoUrl, scale, panX, panY);
+  int get hashCode => Object.hash(username, photoUrl, scale, panX, panY, rotation);
 }

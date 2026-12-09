@@ -14,12 +14,20 @@ class PromptdLeaderboardEntry {
     required this.points,
     required this.standing,
     this.photoUrl,
+    this.scale = 1,
+    this.panX = 0,
+    this.panY = 0,
+    this.rotation = 0,
   });
 
   final String playerName;
   final String points;
   final SDeckLeaderboardStanding standing;
   final String? photoUrl;
+  final double scale;
+  final double panX;
+  final double panY;
+  final double rotation;
 }
 
 //---------------------------- PromptdLeaderboardRow -------------------------//
@@ -52,6 +60,10 @@ class PromptdLeaderboardRow extends StatelessWidget {
           playerName: entry.playerName,
           points: entry.points,
           photoUrl: entry.photoUrl,
+          scale: entry.scale,
+          panX: entry.panX,
+          panY: entry.panY,
+          rotation: entry.rotation,
           showContent: showContent,
         ),
       ),

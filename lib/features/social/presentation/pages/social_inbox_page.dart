@@ -7,7 +7,6 @@ import 'package:socialdeck/features/party/party.dart';
 import 'package:socialdeck/features/party/presentation/party_invitations_list.dart';
 import 'package:go_router/go_router.dart';
 import 'package:socialdeck/design_system/index.dart';
-
 //========================= SocialInboxPage ===================================//
 class SocialInboxPage extends ConsumerStatefulWidget {
   const SocialInboxPage({super.key});
@@ -32,6 +31,7 @@ class _SocialInboxPageState extends ConsumerState<SocialInboxPage> {
               left: SDeckTopBarLeft.back,
               title: 'Inbox',
               right: SDeckTopBarRight.profile,
+              profileWidget: const SDeckProfileCardPlaceholder(signedInUser: true),
               onLeftPressed: () => context.go('/social'),
             ),
 

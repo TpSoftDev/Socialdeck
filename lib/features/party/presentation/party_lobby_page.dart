@@ -761,6 +761,11 @@ class _PartyLobbyPageState extends ConsumerState<PartyLobbyPage> {
               return SingleChildScrollView(
                 child: SDeckProfileBottomSheet(
                   title: selected?.name ?? member.name,
+                  avatar: SDeckProfileCardPlaceholder(
+                    userId: member.uid,
+                    variant: SDeckProfileCardVariant.fixed,
+                    size: SDeckSize.size192,
+                  ),
                   background: const SDeckVisualPlaceholder(
                     asset: SDeckPartyAssets.viewProfileVibrantYellow,
                     borderRadius: BorderRadius.zero,

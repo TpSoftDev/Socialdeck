@@ -5,7 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:socialdeck/design_system/index.dart';
-import 'package:socialdeck/features/profile/domain/profile_data_state.dart';
+import 'package:socialdeck/features/profile/presentation/widgets/user_profile_face.dart';
 import 'package:socialdeck/features/profile/providers/profile_data_provider.dart';
 
 //------------------------------- CharacterSystemPage ----------------------//
@@ -44,10 +44,10 @@ class CharacterSystemPage extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 16),
-                    const _PosePlate(
+                    _PosePlate(
                       width: SDeckWaveRightPose.size,
                       height: SDeckWaveRightPose.size,
-                      child: SDeckWaveRightPose(),
+                      child: const SDeckWaveRightPose(image: UserProfileFace()),
                     ),
                   ],
                 ),
@@ -83,51 +83,12 @@ class _SignedInWavePose extends ConsumerWidget {
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 16),
-            _PosePlate(
-              child: SDeckWavePose(
-                image: hasPhoto ? _ProfileFace(profile: data, url: url) : null,
-              ),
+            const _PosePlate(
+              child: SDeckWavePose(image: UserProfileFace()),
             ),
           ],
         );
       },
-    );
-  }
-}
-
-//------------------------------- Profile face -----------------------------//
-class _ProfileFace extends StatelessWidget {
-  final ProfileDataState profile;
-  final String url;
-
-  const _ProfileFace({required this.profile, required this.url});
-
-  // Saved pan is in the adjustment-card image area (160 x 256).
-  // The pose face is 46.154 x 64.616, so the pan is scaled down with it.
-  static const double _widthRatio = 46.154 / 160;
-  static const double _heightRatio = 64.616 / 256;
-
-  @override
-  Widget build(BuildContext context) {
-    final matrix = Matrix4.identity()..scale(profile.scale);
-    matrix.setTranslationRaw(
-      profile.panX * _widthRatio,
-      profile.panY * _heightRatio,
-      0,
-    );
-
-    return SizedBox.expand(
-      child: Transform(
-        alignment: Alignment.center,
-        transform: matrix,
-        child: Image.network(
-          url,
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-          errorBuilder: (_, _, _) => const SizedBox.shrink(),
-        ),
-      ),
     );
   }
 }

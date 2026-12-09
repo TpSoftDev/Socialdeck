@@ -5,7 +5,6 @@
 
 import 'package:flutter/material.dart';
 import 'package:socialdeck/design_system/index.dart';
-
 //------------------------------- StorePage -----------------------------//
 class StorePage extends StatelessWidget {
   const StorePage({super.key});
@@ -23,6 +22,7 @@ class StorePage extends StatelessWidget {
               type: SDeckTopBarType.page,
               right: SDeckTopBarRight.profile,
               title: 'Store',
+              profileWidget: const SDeckProfileCardPlaceholder(signedInUser: true),
             ),
 
             //------------------------ Main Content Area ---------------------//

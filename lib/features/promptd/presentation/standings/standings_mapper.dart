@@ -26,6 +26,10 @@ List<PromptdLeaderboardEntry> mapPromptdStandings(
         playerName: name.isEmpty ? 'Player' : name,
         points: player.points.toString(),
         photoUrl: photo == null || photo.isEmpty ? null : photo,
+        scale: player.scale,
+        panX: player.panX,
+        panY: player.panY,
+        rotation: player.rotation,
         standing: switch (player.rank) {
           1 => SDeckLeaderboardStanding.gold,
           2 => SDeckLeaderboardStanding.silver,

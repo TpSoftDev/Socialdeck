@@ -4,7 +4,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:socialdeck/design_system/index.dart';
-
 class FindFriendsPage extends StatelessWidget {
   const FindFriendsPage({super.key});
 
@@ -27,6 +26,7 @@ class FindFriendsPage extends StatelessWidget {
               left: SDeckTopBarLeft.back,
               right: SDeckTopBarRight.profile,
               title: 'Find Friends',
+              profileWidget: const SDeckProfileCardPlaceholder(signedInUser: true),
               onLeftPressed: () => context.go('/social'),
             ),
 

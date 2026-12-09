@@ -36,6 +36,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
               type: SDeckTopBarType.page,
               right: SDeckTopBarRight.profile,
               title: 'Profile',
+              profileWidget: const SDeckProfileCardPlaceholder(signedInUser: true),
             ),
 
             //------------------------ Main Content Area ---------------------//

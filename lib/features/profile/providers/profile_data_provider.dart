@@ -1,9 +1,10 @@
 // -----------------------------------------------------------------------------
 // profile_data_provider.dart
 // -----------------------------------------------------------------------------
-// FutureProvider that fetches the current user's profile data from Firestore.
-// Uses existing FirebaseLoginRepository to get profile information and
-// converts it to ProfileDataState for the profile page UI.
+// Reads a user's saved profile from Firestore `users/{uid}`.
+// profileDataProvider is the signed-in user. userProfileProvider reads any
+// player, so lobby seats, friend rows, and game cards can show that person's
+// photo after they save one.
 // -----------------------------------------------------------------------------
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,29 +12,31 @@ import 'package:socialdeck/shared/providers/auth_state_provider.dart';
 import 'package:socialdeck/features/login/data/firebase_login_repository.dart';
 import '../domain/profile_data_state.dart';
 
-/// FutureProvider that fetches the current user's profile data from Firestore.
-/// Returns ProfileDataState with username, photo URL, and transform data.
+/// Profile document for [uid]. Null when the document is missing or the read fails.
+final userProfileProvider = FutureProvider.family<ProfileDataState?, String>((
+  ref,
+  uid,
+) async {
+  try {
+    final profileMap = await FirebaseLoginRepository().getUserProfileData(uid);
+    if (profileMap == null) return null;
+    return ProfileDataState.fromMap(profileMap);
+  } catch (_) {
+    return null;
+  }
+});
+
+/// The signed-in user's profile. Throws when nobody is signed in or the
+/// document is missing, which is the contract the profile page already uses.
 final profileDataProvider = FutureProvider<ProfileDataState>((ref) async {
-  // Get the current user
   final user = ref.watch(currentUserProvider);
   if (user == null) {
     throw Exception('User not logged in');
   }
 
-  // Use existing FirebaseLoginRepository to get profile data
-  final repository = FirebaseLoginRepository();
-  final profileMap = await repository.getUserProfileData(user.uid);
-
-  if (profileMap == null) {
+  final profile = await ref.watch(userProfileProvider(user.uid).future);
+  if (profile == null) {
     throw Exception('No profile data found for user');
   }
-
-  // Convert Map<String, dynamic> to ProfileDataState
-  return ProfileDataState(
-    username: profileMap['username'] as String? ?? 'Unknown User',
-    photoUrl: profileMap['photoUrl'] as String?,
-    scale: (profileMap['scale'] as num?)?.toDouble() ?? 1.0,
-    panX: (profileMap['panX'] as num?)?.toDouble() ?? 0.0,
-    panY: (profileMap['panY'] as num?)?.toDouble() ?? 0.0,
-  );
+  return profile;
 });

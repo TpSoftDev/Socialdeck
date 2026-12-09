@@ -392,10 +392,7 @@ class _HomePageState extends ConsumerState<HomePage>
                       left: SDeckTopBarLeft.none,
                       right: SDeckTopBarRight.profile,
                       title: 'Home',
-                      profileWidget: Image.asset(
-                        SDeckIcon.checkeredBackground,
-                        fit: BoxFit.cover,
-                      ),
+                      profileWidget: const SDeckProfileCardPlaceholder(signedInUser: true),
                     ),
                     Expanded(
                       child: IgnorePointer(

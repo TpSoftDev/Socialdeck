@@ -8,7 +8,6 @@ import 'package:socialdeck/features/party/presentation/party_invitations_list.da
 import 'package:go_router/go_router.dart';
 import 'package:socialdeck/features/party/providers/party_social_provider.dart';
 import 'package:socialdeck/design_system/index.dart';
-
 class SocialPage extends ConsumerWidget {
   const SocialPage({super.key});
 
@@ -26,6 +25,7 @@ class SocialPage extends ConsumerWidget {
               type: SDeckTopBarType.page,
               right: SDeckTopBarRight.profile,
               title: 'Social',
+              profileWidget: const SDeckProfileCardPlaceholder(signedInUser: true),
             ),
 
             //------------------------ Scrollable Content -------------------//
@@ -103,6 +103,7 @@ class SocialPage extends ConsumerWidget {
                               itemBuilder: (context, index) => SDeckFriendBlockTarget(
                                 key: ValueKey(friends[index].uid),
                                 username: friends[index].name,
+                                userId: friends[index].uid,
                                 // Presence isn't connected yet; keep status absent.
                               ),
                             ),

@@ -62,6 +62,7 @@ class HomeInPartyPage extends StatelessWidget {
               left: SDeckTopBarLeft.none,
               right: SDeckTopBarRight.profile,
               title: 'Home',
+              profileWidget: const SDeckProfileCardPlaceholder(signedInUser: true),
             ),
             Expanded(
               child: Padding(

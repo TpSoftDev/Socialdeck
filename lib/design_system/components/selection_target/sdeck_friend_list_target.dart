@@ -60,7 +60,11 @@ class SDeckFriendListTarget extends StatelessWidget {
   final String description;
 
   // Figma profileCard for the friend row. Defaults to the 48×48 fixed placeholder.
+  // Ignored when [userId] is set; that id is read through the profile provider.
   final Widget profile;
+
+  /// Saved profile for this person. Null keeps [profile].
+  final String? userId;
 
   // AvatarIndicator label. Null hides the indicator.
   final String? indicatorText;
@@ -95,6 +99,7 @@ class SDeckFriendListTarget extends StatelessWidget {
       variant: SDeckProfileCardVariant.fixed,
       size: SDeckSize.size48,
     ),
+    this.userId,
     this.indicatorText,
     this.indicatorType = SDeckAvatarIndicatorType.inGame,
     this.indicatorAvatar,
@@ -145,7 +150,13 @@ class SDeckFriendListTarget extends StatelessWidget {
   //----------------------------- Friend --------------------------------------//
   List<Widget> _friendChildren(BuildContext context) {
     return [
-      profile,
+      userId == null
+          ? profile
+          : SDeckProfileCardPlaceholder(
+              userId: userId,
+              variant: SDeckProfileCardVariant.fixed,
+              size: SDeckSize.size48,
+            ),
       const SizedBox(width: SDeckSpace.gap4),
       Expanded(
         child: Column(

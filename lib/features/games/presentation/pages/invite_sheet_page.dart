@@ -21,6 +21,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:socialdeck/config/routes/constants/route_constants.dart';
 import 'package:socialdeck/design_system/index.dart';
+import 'package:socialdeck/features/profile/presentation/widgets/user_profile_face.dart';
 
 //------------------------------- PartyLobbyRole ------------------------------//
 /// Who is looking at the lobby. Drives the top bar action and the helper copy;
@@ -1241,6 +1242,7 @@ class _InviteSheetPageState extends State<InviteSheetPage>
         slots.add(
           _PlayerSlot(
             username: username,
+            uid: widget.live == null ? null : widget.live!.seats[i].id,
             ready: widget.live?.seats[i].ready ?? false,
             onTap: widget.live == null ? () => _openPlayerSheet(username)
                 : (widget.live!.busy ? null
@@ -1296,11 +1298,17 @@ class _InviteSheetPageState extends State<InviteSheetPage>
 //=============================== _PlayerSlot =================================//
 /// Figma playerBlockTarget, Player state: waving playerCard + in-game name.
 class _PlayerSlot extends StatelessWidget {
-  const _PlayerSlot({required this.username, this.onTap, this.ready = false});
+  const _PlayerSlot({
+    required this.username,
+    this.uid,
+    this.onTap,
+    this.ready = false,
+  });
 
   final bool ready;
 
   final String username;
+  final String? uid;
   final VoidCallback? onTap;
 
   @override
@@ -1318,13 +1326,17 @@ class _PlayerSlot extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               // Figma profileCardPlaceholder (6535:9773): the waving
-              // playerCard fills the square slot. The card face stays blank
-              // until party members carry a profile photo.
+              // playerCard fills the square slot. The face is that player's
+              // saved profile photo when users/{uid} has one.
               // Figma Ready - All (6071:21617 / 6087:8305): ready state is
               // communicated via Rive PlayerCard brightness once Rive lands.
-              const AspectRatio(
+              AspectRatio(
                 aspectRatio: 1,
-                child: FittedBox(child: SDeckWaveRightPose()),
+                child: FittedBox(
+                  child: SDeckWaveRightPose(
+                    image: uid == null ? null : UserProfileFace(uid: uid),
+                  ),
+                ),
               ),
               const SizedBox(height: SDeckSpace.gap4),
               Text(

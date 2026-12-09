@@ -80,6 +80,7 @@ class _DecksPageState extends ConsumerState<DecksPage> {
       type: SDeckTopBarType.page,
       right: SDeckTopBarRight.profile,
       title: 'Decks',
+      profileWidget: SDeckProfileCardPlaceholder(signedInUser: true),
     );
   }
 

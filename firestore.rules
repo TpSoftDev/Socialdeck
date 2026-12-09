@@ -53,9 +53,14 @@ service cloud.firestore {
       }
     }
 
-    // Users can read/write only their own user document.
+    // A player can always read and write their own document.
+    // A party member can read another member's document while both are
+    // seated in the same open party. Listing every user stays denied.
     match /users/{userId} {
       allow read, write: if signedIn() && request.auth.uid == userId;
+      allow get: if signedIn()
+        && request.auth.uid != userId
+        && sameOpenParty(userId);
     }
 
     // Allow reading limited public profile fields (for future social features).
@@ -89,6 +94,19 @@ service cloud.firestore {
     function me() { return request.auth.uid; }
     function partyPath(id) { return /databases/$(database)/documents/parties/$(id); }
     function sessionPath(uid) { return /databases/$(database)/documents/partySessions/$(uid); }
+    // Both players are seated in the same party that is still open.
+    // Rules get() can read partySessions even though clients cannot.
+    function sameOpenParty(otherUid) {
+      return exists(sessionPath(me()))
+        && exists(sessionPath(otherUid))
+        && get(sessionPath(me())).data.partyId is string
+        && get(sessionPath(me())).data.partyId
+            == get(sessionPath(otherUid)).data.partyId
+        && exists(partyPath(get(sessionPath(me())).data.partyId))
+        && me() in get(partyPath(get(sessionPath(me())).data.partyId)).data.memberIds
+        && otherUid in get(partyPath(get(sessionPath(me())).data.partyId)).data.memberIds
+        && get(partyPath(get(sessionPath(me())).data.partyId)).data.phase != 'closed';
+    }
     function handPath(id, uid) { return /databases/$(database)/documents/parties/$(id)/hands/$(uid); }
     function validName(name) { return name is string && name.size() > 0 && name.size() <= 24; }
     function freeSession() {

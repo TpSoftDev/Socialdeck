@@ -32,6 +32,7 @@ class PromptdResultsPhaseView extends StatelessWidget {
     this.showFinalScores = true,
     this.showKillReveal = false,
     this.onContinue,
+    this.profileFor,
   });
 
   final PromptdScenario scenario;
@@ -43,6 +44,9 @@ class PromptdResultsPhaseView extends StatelessWidget {
   final bool showKillReveal;
   final VoidCallback? onContinue;
 
+  /// Builds a player's saved profile photo for the point-results faces.
+  final Widget Function(String uid)? profileFor;
+
   bool get _missed =>
       viewerId != null && (display?.missingVoters.contains(viewerId) ?? false);
 
@@ -52,6 +56,7 @@ class PromptdResultsPhaseView extends StatelessWidget {
       return SafeArea(
         child: PromptdPointResultsView(
           subtitle: _missed ? "You didn't vote" : 'Round ${scenario.roundNumber}',
+          profileFor: profileFor,
           entries: [
             for (var i = 0; i < scenario.submissions.length; i++)
               PromptdPointEntry(
@@ -62,11 +67,13 @@ class PromptdResultsPhaseView extends StatelessWidget {
                 tone: i.isEven ? PromptdPointTone.tangerine : PromptdPointTone.mintGreen,
                 cardOnLeft: i.isEven,
                 cardImagePath: scenario.submissions[i].imagePath,
+                playerId: scenario.submissions[i].playerId,
                 announcement: _outcomeLabel(display!.winnerIds.contains(scenario.submissions[i].playerId)),
               ),
             if (viewerId != null && !scenario.submissions.any((s) => s.playerId == viewerId))
               PromptdPointEntry(
                 playerName: 'You',
+                playerId: viewerId,
                 points: results.playerScoreChange,
                 layout: PromptdPointLayout.compact,
               ),

@@ -47,6 +47,9 @@ class SDeckVoteTarget extends StatelessWidget {
 
   final List<SDeckVoteTargetVoter> voters;
 
+  /// Painted instead of [voters] when a screen already has each voter's photo.
+  final List<Widget> voterAvatars;
+
   final String? imagePath;
   final double scale;
   final double panX;
@@ -64,12 +67,20 @@ class SDeckVoteTarget extends StatelessWidget {
     this.showInfo = true,
     this.caption,
     this.voters = const [],
+    this.voterAvatars = const [],
     this.imagePath,
     this.scale = 1.0,
     this.panX = 0.0,
     this.panY = 0.0,
     this.height,
   });
+
+  bool get _hasFaces => voters.isNotEmpty || voterAvatars.isNotEmpty;
+
+  List<Widget> get _faces =>
+      voterAvatars.isNotEmpty
+          ? voterAvatars
+          : [for (final voter in voters) _photo(voter)];
 
   @override
   Widget build(BuildContext context) {
@@ -135,7 +146,7 @@ class SDeckVoteTarget extends StatelessWidget {
       child:
           showInfo
               ? KeyedSubtree(
-                key: ValueKey(caption ?? (voters.isEmpty ? 'rank' : 'votes')),
+                key: ValueKey(caption ?? (_hasFaces ? 'votes' : 'rank')),
                 child: _info(context, rank, descriptionColor),
               )
               : const SizedBox.shrink(),
@@ -169,7 +180,7 @@ class SDeckVoteTarget extends StatelessWidget {
 
   Widget _info(BuildContext context, Widget rank, Color descriptionColor) {
     if (caption == null) {
-      return voters.isEmpty ? rank : _voterCluster();
+      return _hasFaces ? _voterCluster() : rank;
     }
 
     return Column(
@@ -186,12 +197,12 @@ class SDeckVoteTarget extends StatelessWidget {
             context,
           ).textTheme.bodyLarge?.copyWith(color: descriptionColor),
         ),
-        if (voters.isNotEmpty) ...[
+        if (_hasFaces) ...[
           const SizedBox(height: SDeckSpace.gap16),
           SizedBox(
             width: _captionPhotoSize,
             height: _captionPhotoSize,
-            child: _photo(voters.first),
+            child: _faces.first,
           ),
         ],
       ],
@@ -206,7 +217,7 @@ class SDeckVoteTarget extends StatelessWidget {
         runSpacing: SDeckSpace.gap8,
         alignment: WrapAlignment.center,
         children: [
-          for (var i = 0; i < voters.length; i++)
+          for (var i = 0; i < _faces.length; i++)
             TweenAnimationBuilder<double>(
               key: ValueKey(i),
               tween: Tween(begin: 0, end: 1),
@@ -217,7 +228,7 @@ class SDeckVoteTarget extends StatelessWidget {
               child: SizedBox(
                 width: _voterSize,
                 height: _voterSize,
-                child: _photo(voters[i]),
+                child: _faces[i],
               ),
             ),
         ],

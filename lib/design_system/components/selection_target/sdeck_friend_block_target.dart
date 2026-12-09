@@ -40,8 +40,11 @@ class SDeckFriendBlockTarget extends StatelessWidget {
   final String username;
 
   // Figma profileCard for the grid avatar. Defaults to responsive placeholder.
-  // TODO(backend): pass SDeckProfileCardPlaceholder with Firestore user fields.
+  // Ignored when [userId] is set; that id is read through the profile provider.
   final Widget profile;
+
+  /// Saved profile for this friend. Null keeps [profile].
+  final String? userId;
 
   // Activity status indicator shown as a green dot with text. Used on the social page.
   // Mutually exclusive with mutualFriendText.
@@ -66,12 +69,21 @@ class SDeckFriendBlockTarget extends StatelessWidget {
     this.profile = const SDeckProfileCardPlaceholder(
       variant: SDeckProfileCardVariant.responsive,
     ),
+    this.userId,
     this.indicatorText,
     this.mutualFriendText,
     this.mutualFriendAvatar,
     this.state = SDeckFriendBlockTargetState.enabled,
     this.onTap,
   });
+
+  Widget get _avatar =>
+      userId == null
+          ? profile
+          : SDeckProfileCardPlaceholder(
+              userId: userId,
+              variant: SDeckProfileCardVariant.responsive,
+            );
 
   //*************************** Build ****************************************//
   @override
@@ -90,7 +102,7 @@ class SDeckFriendBlockTarget extends StatelessWidget {
             // Center + AspectRatio(1) ensures the avatar is always a perfect square
             // regardless of how much vertical space Expanded provides.
             Expanded(
-              child: Center(child: profile),
+              child: Center(child: _avatar),
             ),
 
             const SizedBox(height: SDeckSpace.gap4),

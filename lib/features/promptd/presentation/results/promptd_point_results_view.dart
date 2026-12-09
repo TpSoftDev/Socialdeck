@@ -41,6 +41,7 @@ class PromptdPointEntry {
     this.cardOnLeft = true,
     this.announcement,
     this.photoUrl,
+    this.playerId,
     this.cardImagePath,
   });
 
@@ -57,6 +58,9 @@ class PromptdPointEntry {
   /// Winner!, Tie!, Killed It!, Eliminated!, or none.
   final String? announcement;
   final String? photoUrl;
+
+  /// Player whose saved profile photo should fill the avatar.
+  final String? playerId;
   final String? cardImagePath;
 }
 
@@ -69,6 +73,7 @@ class PromptdPointResultsView extends StatelessWidget {
     this.subtitle = 'Round 1',
     this.onPause,
     this.onMore,
+    this.profileFor,
   });
 
   final List<PromptdPointEntry> entries;
@@ -76,6 +81,9 @@ class PromptdPointResultsView extends StatelessWidget {
   final String subtitle;
   final VoidCallback? onPause;
   final VoidCallback? onMore;
+
+  /// Builds a player's saved profile photo. Null keeps the checker.
+  final Widget Function(String uid)? profileFor;
 
   /// Figma column gap. No space token is 10.
   static const double _columnGap = 10;
@@ -284,13 +292,18 @@ class PromptdPointResultsView extends StatelessWidget {
   }
 
   Widget _avatar(PromptdPointEntry entry, double size) {
+    final Widget Function(String uid)? build = profileFor;
+    final String? id = entry.playerId;
     return SizedBox(
       width: size,
       height: size,
-      child: SDeckProfileCardPlaceholder(
-        variant: SDeckProfileCardVariant.responsive,
-        photoUrl: entry.photoUrl,
-      ),
+      child:
+          build != null && id != null
+              ? build(id)
+              : SDeckProfileCardPlaceholder(
+                variant: SDeckProfileCardVariant.responsive,
+                photoUrl: entry.photoUrl,
+              ),
     );
   }
 

@@ -264,6 +264,7 @@ class _SDeckFriendSheetState extends State<SDeckFriendSheet> {
               child: SDeckFriendBlockTarget(
                 username: friend.username,
                 indicatorText: friend.indicatorText,
+                userId: friend.id,
                 profile:
                     friend.profile ??
                     const SDeckProfileCardPlaceholder(
